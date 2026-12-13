@@ -4,7 +4,7 @@
 param(
     [string]$Profile = "zappora",
     [string]$Region = "us-east-1",
-    [string]$AppId = "d20ks08p3jxezc"
+    [string]$AppId = "d3iz5vdnddoo6u"
 )
 
 $ErrorActionPreference = "Stop"

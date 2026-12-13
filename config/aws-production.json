@@ -196,11 +196,11 @@
     "status": "verification_pending"
   },
   "amplify": {
-    "platformAppId": "d20ks08p3jxezc",
-    "platformAppName": "zappora-saas",
+    "platformAppId": "d3iz5vdnddoo6u",
+    "platformAppName": "saas-zappora",
     "platformDomain": "zappora.co",
-    "platformRepo": "https://github.com/Rohan-Ghost/1",
-    "cloudFrontDomain": "d3p5vf6z12dbka.cloudfront.net",
+    "platformRepo": "https://github.com/zappora/saas-zappora",
+    "cloudFrontDomain": "d1ljm7lxpikrjd.cloudfront.net",
     "tenantHostingAppId": "PENDING_CREATE"
   },
   "cors": {
