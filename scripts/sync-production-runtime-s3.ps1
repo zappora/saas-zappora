@@ -5,7 +5,7 @@ $ErrorActionPreference = "Stop"
 $Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
 $Region = "us-east-1"
 $Root = Split-Path -Parent $PSScriptRoot
-$Bucket = "zappora-previews-prod-sf1"
+$Bucket = "zappora-previews-343665659284"  # served by CloudFront E3HXZ25EHIYOJP (config/aws-production.json previewsCdn)
 $Prefix = "runtime"
 
 $files = @(
@@ -18,7 +18,18 @@ $files = @(
     "frontend/config/vertical-policy.js",
     "frontend/auth/tenant-oauth-callback.html",
     "frontend/auth/tenant-oauth-callback.js",
-    "frontend/auth/callback.css"
+    "frontend/auth/callback.css",
+    "frontend/runtime/production-mnc.css",
+    # SF1 preview runtime (ZAPPORA_PREVIEW_ASSETS_URL points at this same /runtime prefix)
+    "frontend/preview/preview-shell.css",
+    "frontend/preview/preview-domain-packs.js",
+    "frontend/preview/preview-mock-data.js",
+    "frontend/preview/preview-runtime.js",
+    "frontend/preview/preview-app-shell.js",
+    "frontend/preview/preview-site-bridge.js",
+    "frontend/preview/preview-runtime-loader.js",
+    "frontend/preview/preview-config.js",
+    "frontend/preview/preview-session.js"
 )
 
 Write-Host "Syncing production runtime to s3://$Bucket/$Prefix/ ..." -ForegroundColor Cyan

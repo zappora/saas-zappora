@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -38,6 +39,10 @@ def _payload(category: str, prompt: str, app_name: str, project_suffix: str) -> 
     }
 
 
+@unittest.skipUnless(
+    os.environ.get("ZAPPORA_LIVE_E2E") == "1",
+    "Runs the real SF2 pipeline and deploys live AWS resources; set ZAPPORA_LIVE_E2E=1 to run.",
+)
 class TestGoldenPathVerticals(unittest.TestCase):
     def test_all_supported_verticals_deploy_live(self):
         failures = []

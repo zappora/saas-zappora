@@ -177,6 +177,11 @@
     return request(`/deploy/${deploymentId}/artifacts/${artifactType}`, { method: 'GET' });
   }
 
+  /** Signed-in user's deployments (server-side), so the dashboard is not tied to one browser's storage. */
+  function listMyDeployments() {
+    return request('/deployments', { method: 'GET' });
+  }
+
   global.ZapporaDeployAPI = {
     get apiBase() { return apiBase(); },
     setAuthTokenProvider,
@@ -192,6 +197,7 @@
     getDeploymentStatus,
     isDeploymentComplete,
     getArtifactDownloadUrl,
+    listMyDeployments,
     getOnboardingState,
     saveOnboardingState,
     clearOnboardingState,

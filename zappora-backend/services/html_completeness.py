@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 from html import escape
 from typing import Any, Callable, Dict, List, Tuple
+from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
 
@@ -102,13 +104,33 @@ def _strip_preview_dashboard_region(page_html: str) -> str:
     return page_html
 
 
+def _runtime_asset_origins() -> List[str]:
+    """Origins Zappora runtime JS/CSS is served from; must stay in sync with what the HTML actually loads.
+
+    zappora.co is kept because previews generated before the CDN move still reference zappora.co/preview.
+    """
+    origins = ["https://zappora.co"]
+    for raw in (
+        os.environ.get("ZAPPORA_PREVIEW_ASSETS_URL", ""),
+        os.environ.get("ZAPPORA_RUNTIME_ASSETS_URL", ""),
+        f"https://{os.environ.get('PREVIEW_CLOUDFRONT_DOMAIN', '')}" if os.environ.get("PREVIEW_CLOUDFRONT_DOMAIN") else "",
+    ):
+        parsed = urlparse(raw.strip()) if raw else None
+        if parsed and parsed.scheme == "https" and parsed.netloc:
+            origin = f"https://{parsed.netloc}"
+            if origin not in origins:
+                origins.append(origin)
+    return origins
+
+
 def _production_csp() -> str:
     """CSP that allows Tailwind play CDN + Zappora runtime assets."""
+    assets = " ".join(_runtime_asset_origins())
     return (
         "default-src 'self' https: data: blob:; "
         "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com "
-        "https://*.cloudfront.net https://checkout.razorpay.com; "
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.cloudfront.net; "
+        f"https://*.cloudfront.net {assets} https://checkout.razorpay.com; "
+        f"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.cloudfront.net {assets}; "
         "font-src 'self' https://fonts.gstatic.com data:; "
         "img-src 'self' data: https: blob:; "
         "connect-src 'self' https: https://cdn.tailwindcss.com https://*.amazonaws.com "

@@ -21,7 +21,11 @@ from services.step_functions_service import (
 )
 
 
-def _start_production_pipeline(payload: Dict[str, Any], payment: Dict[str, Any]) -> Dict[str, Any]:
+def _start_production_pipeline(
+    payload: Dict[str, Any],
+    payment: Dict[str, Any],
+    owner_user_id: str = "",
+) -> Dict[str, Any]:
     order_id = payment.get("razorpayOrderId")
     if order_id:
         existing = payment_already_deployed(order_id)
@@ -44,10 +48,8 @@ def _start_production_pipeline(payload: Dict[str, Any], payment: Dict[str, Any])
         "paymentVerified": True,
         "source": "api_deploy",
         "region": os.environ.get("AWS_REGION", "us-east-1"),
-        "amplifyAppId": os.environ.get("AMPLIFY_APP_ID", "d20kfrefzf4l9a"),
-        "cloudFrontDistributionIds": os.environ.get(
-            "CLOUDFRONT_DISTRIBUTION_IDS", "E3QNG00FON1BAQ,ER5V9LFDEN3K4"
-        ).split(","),
+        "amplifyAppId": os.environ.get("AMPLIFY_APP_ID", "d3iz5vdnddoo6u"),
+        "cloudFrontDistributionIds": os.environ.get("CLOUDFRONT_DISTRIBUTION_IDS", "E3HXZ25EHIYOJP").split(","),
         "route53HostedZoneId": os.environ.get("ROUTE53_HOSTED_ZONE_ID", "Z03371671AGZU0W8II65W"),
     }
 
@@ -73,6 +75,7 @@ def _start_production_pipeline(payload: Dict[str, Any], payment: Dict[str, Any])
         queued["deploymentId"],
         deployment,
         {**payload, "executionArn": queued["executionArn"]},
+        owner_user_id=owner_user_id,
     )
     return deployment
 
@@ -171,10 +174,41 @@ def _handle_deploy(event: Dict[str, Any], context) -> Dict[str, Any]:
     if payment.get("razorpayPaymentId") and not payment.get("razorpaySignature"):
         payment["razorpaySignature"] = billing.get("razorpaySignature")
     try:
-        deployment = _start_production_pipeline(body, payment)
+        deployment = _start_production_pipeline(body, payment, owner_user_id=_verified_user_id(event))
     except ValueError as exc:
         return response(400, {"error": str(exc)})
     return response(200, {"success": True, "deployment": deployment})
+
+
+def _summarize_deployment(item: Dict[str, Any]) -> Dict[str, Any]:
+    artifacts = item.get("artifacts") or {}
+    try:
+        payload = json.loads(item.get("payload") or "{}") if isinstance(item.get("payload"), str) else (item.get("payload") or {})
+    except json.JSONDecodeError:
+        payload = {}
+    preview = payload.get("preview") or {}
+    return {
+        "deploymentId": item.get("deployment_id"),
+        "id": item.get("deployment_id"),
+        "status": normalize_deployment_status(str(item.get("status") or "")),
+        "percent": int(item.get("percent") or 0),
+        "startedAt": item.get("created_at") or "",
+        "appName": preview.get("appName") or payload.get("appName") or "",
+        "liveUrl": artifacts.get("liveUrl") or artifacts.get("websiteUrl") or "",
+        "dashboardUrl": artifacts.get("dashboardUrl") or "",
+        "previewUrl": artifacts.get("previewUrl") or preview.get("previewUrl") or "",
+    }
+
+
+def _handle_list_deployments(event: Dict[str, Any], context) -> Dict[str, Any]:
+    """GET /api/v1/deployments — the signed-in user's deployments, so the dashboard works on any device."""
+    from services.deployments_service import list_deployments_for_owner
+
+    owner = _verified_user_id(event)
+    if not owner:
+        return response(401, {"error": "Sign in to view your deployments."})
+    items = list_deployments_for_owner(owner)
+    return response(200, {"success": True, "deployments": [_summarize_deployment(i) for i in items]})
 
 
 def _handle_deploy_status(event: Dict[str, Any], context) -> Dict[str, Any]:
@@ -277,6 +311,7 @@ def register_deploy_routes() -> None:
     register("POST", "/api/v1/onboarding", _handle_onboarding)
     register("POST", "/api/v1/domains/validate", _handle_validate_domain)
     register("POST", "/api/v1/deploy", _handle_deploy)
+    register("GET", "/api/v1/deployments", _handle_list_deployments)
     register("GET", "deploy_status", _handle_deploy_status)
     register("GET", "deploy_artifact", _handle_deploy_artifact)
 

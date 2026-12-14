@@ -16,7 +16,7 @@ import {
   renderPlatformBiDashboard,
   verifyPlatformAdminAccess,
 } from '../components/platform-admin.js';
-import { loadWorkspaceState, refreshDeploymentFromApi, updateWorkspaceSettings } from './workspace-store.js';
+import { hydrateDeploymentFromServer, loadWorkspaceState, refreshDeploymentFromApi, updateWorkspaceSettings } from './workspace-store.js';
 
 const SECTION_META = {
   overview: {
@@ -703,6 +703,11 @@ function init() {
   renderAll();
   refreshSupportLinks();
   startDeploymentPolling();
+  if (!state?.deployment?.id) {
+    hydrateDeploymentFromServer()
+      .then((deployment) => (deployment ? reloadState().then(startDeploymentPolling) : null))
+      .catch((error) => console.warn('[Dashboard] Could not load deployments from server:', error));
+  }
 
   verifyPlatformAdminAccess(getSessionUser()).then((access) => {
     platformAdminAccess = access;

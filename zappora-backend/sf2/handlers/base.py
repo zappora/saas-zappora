@@ -171,7 +171,19 @@ def run_qa_handler(
             )
             return stage_response(deployment_id, success=False, summary=report, error=report.get("issues", ["QA failed"])[0] if report.get("issues") else "QA failed")
 
-        checkpoint(deployment_id, f"sf2-qa-{gate_name}", {"passed": True})
+        if gate_name == "production":
+            # The deployed SF2 v2 ends at ProductionQA (no Finalize task), so this is where the record goes live.
+            web = state.get("web_deploy") or {}
+            live_url = state.get("live_url") or web.get("liveUrl") or web.get("websiteUrl") or ""
+            checkpoint(
+                deployment_id,
+                f"sf2-qa-{gate_name}",
+                {"passed": True, "liveUrl": live_url, "dashboardUrl": f"{live_url.rstrip('/')}/admin" if live_url else ""},
+                status="ready",
+                percent=100,
+            )
+        else:
+            checkpoint(deployment_id, f"sf2-qa-{gate_name}", {"passed": True})
         return stage_response(deployment_id, success=True, summary=report, artifact_keys=[f"qa-reports/{gate_name}.json"])
     except Exception as exc:
         logger.exception("SF2_QA_FAILED %s", gate_name)

@@ -77,12 +77,31 @@ def start_production_deployment(
     }
 
 
+def _lift_v2_deploy_summary(output: Dict[str, Any]) -> Dict[str, Any]:
+    """SF2 v2 nests the DeployWeb summary under stage.result.summary; expose liveUrl etc. at top level.
+
+    Without this, status polling finds no liveUrl and falls back to the SF1 preview URL.
+    """
+    summary = (((output.get("stage") or {}).get("result") or {}).get("summary")) or {}
+    if not isinstance(summary, dict):
+        return output
+    lifted = dict(output)
+    for key in ("liveUrl", "websiteUrl", "amplifyAppId", "amplifyAppName", "dashboardUrl"):
+        if summary.get(key) and not lifted.get(key):
+            lifted[key] = summary[key]
+    if lifted.get("liveUrl") and not lifted.get("websiteUrl"):
+        lifted["websiteUrl"] = lifted["liveUrl"]
+    if lifted.get("liveUrl") and not lifted.get("dashboardUrl"):
+        lifted["dashboardUrl"] = f"{lifted['liveUrl'].rstrip('/')}/admin"
+    return lifted
+
+
 def _parse_output(raw_output: str) -> Dict[str, Any]:
     if not raw_output:
         return {}
     try:
         parsed = json.loads(raw_output)
-        return parsed if isinstance(parsed, dict) else {"value": parsed}
+        return _lift_v2_deploy_summary(parsed) if isinstance(parsed, dict) else {"value": parsed}
     except json.JSONDecodeError:
         return {"raw": raw_output}
 

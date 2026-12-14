@@ -48,6 +48,9 @@ if (-not $SkipLambdas) {
         if ($LASTEXITCODE -ne 0) { throw "tenant-web build failed" }
     } finally { Pop-Location }
     Copy-Item -Recurse -Force (Join-Path $tenantWeb "out") (Join-Path $Package "tenant_web_dist")
+    # Runtime sources for the ProductionQA static asset check (sf2/production_e2e_gate.py).
+    New-Item -ItemType Directory -Force -Path (Join-Path $Package "frontend") | Out-Null
+    Copy-Item -Recurse -Force (Join-Path $Root "frontend\runtime") (Join-Path $Package "frontend\runtime")
 
     $configDst = Join-Path $Package "config"
     New-Item -ItemType Directory -Path $configDst -Force | Out-Null

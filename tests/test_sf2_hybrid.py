@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -131,6 +132,10 @@ class TestStoreReadinessGate(unittest.TestCase):
         self.assertFalse(result["passed"])
 
 
+@unittest.skipUnless(
+    os.environ.get("ZAPPORA_LIVE_E2E") == "1",
+    "Runs the real SF2 pipeline and deploys live AWS resources; set ZAPPORA_LIVE_E2E=1 to run.",
+)
 class TestFullPipeline(unittest.TestCase):
     def test_launch_web_ios_android_live(self):
         payload = {

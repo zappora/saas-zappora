@@ -67,6 +67,14 @@ def _copy_sources(build_dir: Path) -> None:
     if plan_arch.is_file():
         (build_dir / "config").mkdir(exist_ok=True)
         shutil.copy2(plan_arch, build_dir / "config" / "plan-architecture.json")
+    # Prebuilt tenant web shell (services/nextjs_deploy_service.tenant_web_dist_dir) and runtime sources
+    # for the ProductionQA static asset check (sf2/production_e2e_gate.validate_runtime_assets).
+    tenant_web_out = ROOT / "tenant-web" / "out"
+    if (tenant_web_out / "index.html").is_file():
+        shutil.copytree(tenant_web_out, build_dir / "tenant_web_dist", dirs_exist_ok=True)
+    runtime_src = ROOT / "frontend" / "runtime"
+    if runtime_src.is_dir():
+        shutil.copytree(runtime_src, build_dir / "frontend" / "runtime", dirs_exist_ok=True, ignore=ignore)
 
 
 def _apply_razorpay_patch(build_dir: Path) -> None:

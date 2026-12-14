@@ -24,6 +24,30 @@ _DASHBOARD_LEAK_RE = re.compile(
 )
 
 
+_CTA_RE = re.compile(r"<(a|button)\b([^>]*)>(.*?)</\1>", re.IGNORECASE | re.DOTALL)
+_CTA_ACTIONS = (
+    ("signup", re.compile(r"\b(sign\s*up|register|create\s+account)\b", re.IGNORECASE)),
+    ("login", re.compile(r"\b(log\s*in|login|sign\s*in|my\s+account)\b", re.IGNORECASE)),
+    ("book", re.compile(r"\b(book|appointment|reserve|schedule\s+a)\b", re.IGNORECASE)),
+)
+
+
+def tag_action_ctas(html: str) -> str:
+    """Add data-zp-action to obvious auth/booking CTAs the model left unhooked, so the runtime can wire them."""
+
+    def repl(match: re.Match) -> str:
+        tag, attrs, inner = match.group(1), match.group(2), match.group(3)
+        if "data-zp-action" in attrs.lower():
+            return match.group(0)
+        text = re.sub(r"<[^>]+>", " ", inner)
+        for action, pattern in _CTA_ACTIONS:
+            if pattern.search(text):
+                return f'<{tag}{attrs} data-zp-action="{action}">{inner}</{tag}>'
+        return match.group(0)
+
+    return _CTA_RE.sub(repl, html or "")
+
+
 def preview_quality_issues(html: str) -> List[str]:
     issues: List[str] = []
     if not html or len(html) < 800:
@@ -73,6 +97,7 @@ def finalize_preview_html(
         )
     html = sanitize_production_html(html)
     html = close_open_html(html)
+    html = tag_action_ctas(html)
     html = inject_security_headers(html)
     html = inject_preview_runtime(html, preview_url=preview_url, config=runtime_config)
     if preview_quality_issues(_strip_runtime_for_check(html)):

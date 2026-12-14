@@ -283,6 +283,23 @@ export function updateWorkspaceSettings(settings) {
   });
 }
 
+/**
+ * When this browser has no saved deployment (new device, cleared storage), load the user's newest
+ * deployment from the API, then refresh it so status and liveUrl are current.
+ */
+export async function hydrateDeploymentFromServer() {
+  const current = safeRead(sessionStorage, DASHBOARD_KEY);
+  if (current?.deployment?.id || !globalThis.ZapporaDeployAPI?.listMyDeployments) return null;
+  const result = await globalThis.ZapporaDeployAPI.listMyDeployments();
+  const latest = (result?.deployments || [])[0];
+  if (!latest?.deploymentId) return null;
+  saveWorkspaceState({
+    deployment: { id: latest.deploymentId, status: latest.status, percent: latest.percent },
+    app: { appName: latest.appName, previewUrl: latest.previewUrl },
+  });
+  return refreshDeploymentFromApi(latest.deploymentId);
+}
+
 export async function refreshDeploymentFromApi(deploymentId) {
   if (!deploymentId || !globalThis.ZapporaDeployAPI?.getDeploymentStatus) return null;
   const result = await globalThis.ZapporaDeployAPI.getDeploymentStatus(deploymentId);

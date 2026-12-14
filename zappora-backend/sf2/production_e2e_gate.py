@@ -184,6 +184,59 @@ def _json_request(
         return exc.code, body
 
 
+_LOADER_SRC_RE = re.compile(r'<script[^>]+src="([^"]*production-runtime-loader\.js[^"]*)"', re.IGNORECASE)
+_SCRIPT_SRC_CSP_RE = re.compile(r"script-src\s+([^;\"]+)", re.IGNORECASE)
+
+
+def _csp_allows(csp_sources: str, url: str) -> bool:
+    host = (urlparse(url).hostname or "").lower()
+    for source in csp_sources.split():
+        src_host = (urlparse(source).hostname or "").lower() if "://" in source else ""
+        if not src_host:
+            continue
+        if src_host.startswith("*.") and host.endswith(src_host[1:]):
+            return True
+        if host == src_host:
+            return True
+    return False
+
+
+def _http_status(url: str, timeout: int = 12) -> int:
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, method="GET"), timeout=timeout) as resp:
+            return resp.status
+    except urllib.error.HTTPError as exc:
+        return exc.code
+    except Exception:
+        return 0
+
+
+def validate_live_runtime_reachable(live_url: str) -> Tuple[List[str], List[str]]:
+    """The live page's runtime loader (and the bridge it loads) must return 200 from a CSP-allowed host.
+
+    Without this, login/signup/booking/dashboard silently do nothing in the browser.
+    """
+    issues: List[str] = []
+    try:
+        with urllib.request.urlopen(_live_html_fetch_url(live_url), timeout=15) as resp:
+            html = resp.read().decode("utf-8", errors="replace")
+    except Exception as exc:
+        return [f"Live page could not be fetched for runtime check: {exc}"], []
+    match = _LOADER_SRC_RE.search(html)
+    if not match:
+        return ["Live page does not load production-runtime-loader.js"], []
+    loader = match.group(1)
+    csp = _SCRIPT_SRC_CSP_RE.search(html)
+    if csp and not _csp_allows(csp.group(1), loader):
+        issues.append(f"Page CSP script-src blocks runtime host {urlparse(loader).hostname}")
+    base = loader.split("/production-runtime-loader.js")[0]
+    for url in (loader, f"{base}/production-site-bridge.js", f"{base}/production-app-shell.js"):
+        status = _http_status(url)
+        if status != 200:
+            issues.append(f"Runtime asset {url.split('?')[0]} returned HTTP {status or 'error'}")
+    return issues, []
+
+
 def validate_runtime_assets() -> Tuple[List[str], List[str]]:
     """Layer-2 runtime must include customer-portal UX fixes (badge, forms, shell)."""
     issues: List[str] = []
@@ -191,7 +244,9 @@ def validate_runtime_assets() -> Tuple[List[str], List[str]]:
     try:
         from pathlib import Path
 
-        root = Path(__file__).resolve().parents[2]
+        here = Path(__file__).resolve()
+        # Lambda package root (/var/task/frontend, copied by deploy-sf2-distributed.ps1) first, then the repo root.
+        root = next((p for p in (here.parents[1], here.parents[2]) if (p / "frontend" / "runtime").is_dir()), here.parents[2])
         bridge = (root / "frontend" / "runtime" / "production-site-bridge.js").read_text(encoding="utf-8")
         shell = (root / "frontend" / "runtime" / "production-app-shell.js").read_text(encoding="utf-8")
         css = (root / "frontend" / "runtime" / "production-shell.css").read_text(encoding="utf-8")
@@ -385,6 +440,8 @@ def run_production_e2e_gate(
     checks["adminPasswordSignIn"] = admin_signin_ok
 
     runtime_issues, runtime_warnings = validate_runtime_assets()
+    live_rt_issues, _ = validate_live_runtime_reachable(live_url) if live_url else ([], [])
+    runtime_issues = runtime_issues + live_rt_issues
     issues.extend(runtime_issues)
     warnings.extend(runtime_warnings)
     checks["runtimeAssets"] = len(runtime_issues) == 0

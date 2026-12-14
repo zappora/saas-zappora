@@ -86,7 +86,12 @@ def fetch_clean_preview_html(url: str, timeout: int = 20) -> str:
 
 
 def _has_v4_injection(page_html: str) -> bool:
-    return INJECTION_MARKER in page_html and all(marker in page_html for marker in V4_REQUIRED)
+    """Already injected with the current asset base. Older injections (other host) are re-injected."""
+    return (
+        INJECTION_MARKER in page_html
+        and all(marker in page_html for marker in V4_REQUIRED)
+        and f'{_assets_base()}/preview-site-bridge.js' in page_html
+    )
 
 
 def _strip_zappora_injection(page_html: str) -> str:
@@ -115,14 +120,15 @@ def _strip_zappora_injection(page_html: str) -> str:
         cleaned,
         flags=re.IGNORECASE,
     )
+    # Match by file name, not path: assets moved from zappora.co/preview/ to the CDN /runtime/.
     cleaned = re.sub(
-        r'<link[^>]*href="[^"]*/preview/preview-shell\.css[^"]*"[^>]*>\s*',
+        r'<link[^>]*href="[^"]*/preview-shell\.css[^"]*"[^>]*>\s*',
         "",
         cleaned,
         flags=re.IGNORECASE,
     )
     cleaned = re.sub(
-        r'<script[^>]*src="[^"]*/preview/[^"]*"[^>]*>\s*</script>\s*',
+        r'<script[^>]*src="[^"]*/(?:preview/[^"]*|preview-[a-z\-]+\.js[^"]*)"[^>]*>\s*</script>\s*',
         "",
         cleaned,
         flags=re.IGNORECASE,
