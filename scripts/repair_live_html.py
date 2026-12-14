@@ -12,7 +12,7 @@ from services.web_deploy_service import inject_production_runtime, post_process_
 from services.runtime_config import build_client_runtime_config
 from services.artifact_service import PREVIEW_BUCKET, _s3
 
-PREVIEW_URL = "https://d1m9w6nt5ms7rk.cloudfront.net/previews/1789297337550-a5450ca6.html"
+PREVIEW_URL = "https://d1a9ighcp3dlyg.cloudfront.net/previews/1789297337550-a5450ca6.html"
 PROJECT_ID = "app_58d8700e5984"
 LIVE_KEY = f"live/{PROJECT_ID}/index.html"
 
@@ -34,7 +34,7 @@ tenant_config = {
     "planId": "launch",
     "features": ["auth", "analytics", "email", "payments", "booking", "crm", "whatsapp", "maps"],
 }
-live_url = f"https://d1m9w6nt5ms7rk.cloudfront.net/{LIVE_KEY}"
+live_url = f"https://d1a9ighcp3dlyg.cloudfront.net/{LIVE_KEY}"
 
 preview = fetch_clean_preview_html(PREVIEW_URL)
 html = post_process_production_html(

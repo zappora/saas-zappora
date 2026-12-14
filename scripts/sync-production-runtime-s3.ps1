@@ -33,6 +33,6 @@ foreach ($rel in $files) {
     Write-Host "  uploaded $name" -ForegroundColor Green
 }
 
-Write-Host "Invalidating CloudFront /runtime/* (E3QNG00FON1BAQ) ..." -ForegroundColor Cyan
-aws cloudfront create-invalidation --distribution-id E3QNG00FON1BAQ --paths "/runtime/*" --profile $Profile --region $Region --output text --query Invalidation.Id
+Write-Host "Invalidating CloudFront /runtime/* (E3HXZ25EHIYOJP) ..." -ForegroundColor Cyan
+aws cloudfront create-invalidation --distribution-id E3HXZ25EHIYOJP --paths "/runtime/*" --profile $Profile --region $Region --output text --query Invalidation.Id
 Write-Host "Done. Bump PRODUCTION_RUNTIME_VERSION in web_deploy_service.py + production-runtime-loader.js when runtime behavior changes." -ForegroundColor Gray

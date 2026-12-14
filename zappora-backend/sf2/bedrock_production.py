@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any, Dict, List, Optional
 
@@ -65,7 +66,7 @@ def generate_production_frontend(
                 preview_html,
                 project=project,
                 tenant_config=tenant_config or project.get("tenant_config") or {},
-                live_url=f"https://d1m9w6nt5ms7rk.cloudfront.net/live/{project_id}/index.html",
+                live_url=f"https://d1a9ighcp3dlyg.cloudfront.net/live/{project_id}/index.html",
             )
         return {
             "html": html,
@@ -94,7 +95,7 @@ def generate_production_frontend(
             html,
             project=project,
             tenant_config=tenant_config or project.get("tenant_config") or {},
-            live_url=f"https://d1m9w6nt5ms7rk.cloudfront.net/live/{project_id}/index.html",
+            live_url=f"https://d1a9ighcp3dlyg.cloudfront.net/live/{project_id}/index.html",
         )
         return {
             "html": html,
@@ -111,7 +112,7 @@ def generate_production_frontend(
                     preview_html,
                     project=project,
                     tenant_config=tenant_config or project.get("tenant_config") or {},
-                    live_url=f"https://d1m9w6nt5ms7rk.cloudfront.net/live/{project_id}/index.html",
+                    live_url=f"https://d1a9ighcp3dlyg.cloudfront.net/live/{project_id}/index.html",
                 )
             except Exception as post_exc:
                 logger.warning("Preview fallback post-process failed: %s", post_exc)
@@ -121,6 +122,43 @@ def generate_production_frontend(
             "enhanced": False,
             "warning": str(exc),
         }
+
+
+def generate_web_brief(project: Dict[str, Any]) -> Dict[str, Any]:
+    """Bedrock copy + design brief for the tenant-web shell. Returns {} on any failure (deterministic defaults apply).
+
+    Output is untrusted: build_tenant_web_config() validates it with tenant_runtime.site_design normalizers.
+    """
+    if not bedrock_enabled():
+        return {}
+    from sf2.kiro.prompts import web_brief_prompt
+    from sf2.monorepo_codegen import _vertical_key, business_text
+    from sf2.web_modules import detect_subvertical, get_profile
+    from tenant_runtime.site_design import DESIGN_OPTIONS, HOME_SECTIONS
+
+    vertical_key = _vertical_key(project.get("businessCategory") or project.get("vertical") or "")
+    subvertical = detect_subvertical(vertical_key, business_text(project))
+    profile = get_profile(vertical_key, subvertical)
+    try:
+        raw = converse_execution(
+            web_brief_prompt(
+                project=project,
+                subvertical=subvertical,
+                labels=profile["labels"],
+                design_options=DESIGN_OPTIONS,
+                sections=list(HOME_SECTIONS),
+            ),
+            system="Return valid JSON only.",
+            max_tokens=1800,
+            temperature=0.7,
+        )
+        brief = json.loads(extract_json(raw))
+        if not isinstance(brief, dict):
+            raise ValueError("brief is not an object")
+        return {"copy": brief.get("copy") or {}, "design": brief.get("design") or {}, "source": "bedrock"}
+    except Exception as exc:
+        logger.warning("Web brief generation degraded: %s", exc)
+        return {}
 
 
 def generate_production_backend_data(

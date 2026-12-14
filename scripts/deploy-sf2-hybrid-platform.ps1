@@ -130,7 +130,7 @@ if ($sf2Exists) {
     $sf2Vars["COGNITO_APP_CLIENT_ID"] = "3g82kingkpkr5r3tiavl3ar6p6"
     $sf2Vars["TENANT_API_BASE_URL"] = "https://umb7hbo965.execute-api.us-east-1.amazonaws.com/api/v1/apps"
     $sf2Vars["PREVIEW_HOSTING_BUCKET"] = "zappora-previews-prod-sf1"
-    $sf2Vars["PREVIEW_CLOUDFRONT_DOMAIN"] = "d1m9w6nt5ms7rk.cloudfront.net"
+    $sf2Vars["PREVIEW_CLOUDFRONT_DOMAIN"] = "d1a9ighcp3dlyg.cloudfront.net"
     $sf2Vars["MOBILE_CODEBUILD_PROJECT"] = "zappora-mobile-apk-build"
     $sf2Vars["MOBILE_CODEBUILD_TIMEOUT"] = "240"
     $sf2Vars["MOBILE_CODEBUILD_MIN_WAIT"] = "60"
@@ -197,7 +197,7 @@ $vars["COGNITO_USER_POOL_ID"] = "us-east-1_QV5rdAsN8"
 $vars["COGNITO_APP_CLIENT_ID"] = "3g82kingkpkr5r3tiavl3ar6p6"
 $vars["TENANT_API_BASE_URL"] = "https://umb7hbo965.execute-api.us-east-1.amazonaws.com/api/v1/apps"
 $vars["PREVIEW_HOSTING_BUCKET"] = "zappora-previews-prod-sf1"
-$vars["PREVIEW_CLOUDFRONT_DOMAIN"] = "d1m9w6nt5ms7rk.cloudfront.net"
+$vars["PREVIEW_CLOUDFRONT_DOMAIN"] = "d1a9ighcp3dlyg.cloudfront.net"
 $envUpdatePath = Join-Path $env:TEMP "zappora-lambda-env-update.json"
 $payload = @{ FunctionName = $UnifiedLambda; Timeout = 300; Environment = @{ Variables = $vars } }
 [System.IO.File]::WriteAllText($envUpdatePath, ($payload | ConvertTo-Json -Depth 5 -Compress))

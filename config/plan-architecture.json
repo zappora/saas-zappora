@@ -57,7 +57,7 @@
                                                  "fallback":  "cloudfront",
                                                  "amplifyAppId":  "dwsc929pwn9h7",
                                                  "branchPrefix":  "live-launch",
-                                                 "cloudFrontDomain":  "d1m9w6nt5ms7rk.cloudfront.net"
+                                                 "cloudFrontDomain":  "d1a9ighcp3dlyg.cloudfront.net"
                                              },
                                  "dynamodb":  {
                                                   "tenantsTable":  "zappora-tenants",
@@ -115,7 +115,7 @@
                                                  "fallback":  "cloudfront",
                                                  "amplifyAppId":  "dwsc929pwn9h7",
                                                  "branchPrefix":  "live-growth",
-                                                 "cloudFrontDomain":  "d1m9w6nt5ms7rk.cloudfront.net"
+                                                 "cloudFrontDomain":  "d1a9ighcp3dlyg.cloudfront.net"
                                              },
                                  "dynamodb":  {
                                                   "tenantsTable":  "zappora-tenants",
@@ -177,7 +177,7 @@
                                                 "fallback":  "cloudfront",
                                                 "amplifyAppId":  "dwsc929pwn9h7",
                                                 "branchPrefix":  "live-scale",
-                                                "cloudFrontDomain":  "d1m9w6nt5ms7rk.cloudfront.net"
+                                                "cloudFrontDomain":  "d1a9ighcp3dlyg.cloudfront.net"
                                             },
                                 "dynamodb":  {
                                                  "tenantsTable":  "zappora-tenants",

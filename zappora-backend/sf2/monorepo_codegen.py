@@ -112,6 +112,71 @@ def _vertical_key(vertical: str) -> str:
     return "default"
 
 
+def business_text(project: Dict[str, Any]) -> str:
+    """Text used to detect the sub-vertical: what the owner wrote, not the broad category label."""
+    return " ".join(
+        str(v or "")
+        for v in (project.get("prompt"), project.get("appName"), project.get("subVertical"), project.get("selectedTemplate"))
+    )
+
+
+def _role_aliases(vertical_key: str) -> Dict[str, str]:
+    """API roles are normalized (auth_rbac.normalize_role) to admin/trainer/customer; map back to domain roles."""
+    keys = list(_DOMAIN_PACKS[vertical_key]["roles"])
+    return dict(zip(("admin", "trainer", "customer"), keys))
+
+
+def build_tenant_web_config(
+    ir: Dict[str, Any],
+    tenant_config: Dict[str, Any],
+    project: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Per-tenant /config.json for the prebuilt tenant-web shell. Must match tenant-web/lib/config.ts.
+
+    Browser-public: never include API keys, passwords or secrets.
+    """
+    from services.html_completeness import _branding_context
+    from services.runtime_config import build_client_runtime_config
+    from sf2.web_modules import build_copy, build_design, detect_subvertical, get_profile, resolve_modules
+
+    app_name = ir.get("appName") or project.get("appName") or "App"
+    vertical_key = _vertical_key(ir.get("vertical") or tenant_config.get("vertical") or "default")
+    runtime = build_client_runtime_config(tenant_config=tenant_config, app_name=app_name, project=project)
+    branding = _branding_context(project, {**tenant_config, "appName": app_name})
+    tenant_id = runtime.get("tenantId") or tenant_config.get("tenantId") or ""
+    subvertical = detect_subvertical(vertical_key, business_text(project))
+    profile = get_profile(vertical_key, subvertical)
+    brief = ir.get("webBrief") or {}
+    colors = (ir.get("designTokens") or {}).get("colors") or {}
+    features = list(runtime.get("features") or [])
+    return {
+        "configVersion": 2,
+        "appName": runtime.get("appName") or app_name,
+        "tenantId": tenant_id,
+        "apiUrl": runtime.get("apiUrl") or "",
+        "vertical": vertical_key,
+        "subvertical": subvertical,
+        "modules": resolve_modules(features),
+        "domainPack": _DOMAIN_PACKS[vertical_key],
+        "roleAliases": _role_aliases(vertical_key),
+        "labels": profile["labels"],
+        "design": build_design(tenant_id or app_name, profile, brief.get("design"), _primary_color(ir, project)),
+        "theme": {
+            "accent": colors.get("accent", "#f59e0b"),
+        },
+        "copy": build_copy(app_name, str(branding.get("city") or ""), profile, brief.get("copy")),
+        "business": {k: str(branding.get(k) or "") for k in ("phone", "email", "address", "city", "whatsapp")},
+        "auth": {
+            "oauthProviders": runtime.get("oauthProviders") or [],
+            "cognitoDomain": runtime.get("cognitoDomain") or "",
+            "cognitoClientId": runtime.get("cognitoClientId") or "",
+            "cognitoRegion": runtime.get("cognitoRegion") or "us-east-1",
+        },
+        "payments": {"razorpayKeyId": runtime.get("razorpayKeyId") or "", "currency": "INR"},
+        "features": features,
+    }
+
+
 def _primary_color(ir: Dict[str, Any], project: Dict[str, Any]) -> str:
     tokens = ir.get("designTokens") or {}
     colors = tokens.get("colors") or {}
@@ -688,6 +753,7 @@ def generate_monorepo(
         "sourceZip": _zip_files(files),
         "staticWebZip": static_zip,
         "staticHtml": static_html,
+        "webConfig": build_tenant_web_config(ir, tenant_config, project),
         "mobileAppTsx": files["apps/mobile/App.tsx"],
         "kotlinAndroidZip": kotlin_zip,
         "swiftIosZip": swift_zip,

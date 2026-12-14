@@ -13,7 +13,7 @@ $obj = $raw | ConvertFrom-Json
 $merged = @{}
 $obj.PSObject.Properties | ForEach-Object { $merged[$_.Name] = $_.Value }
 $merged["ZAPPORA_ADMIN_EMAILS"] = $AdminEmails
-$merged["ALLOWED_ORIGINS"] = "https://zappora.co,https://www.zappora.co,https://d1m9w6nt5ms7rk.cloudfront.net,http://localhost:5500,http://127.0.0.1:5500"
+$merged["ALLOWED_ORIGINS"] = "https://zappora.co,https://www.zappora.co,https://d1a9ighcp3dlyg.cloudfront.net,http://localhost:5500,http://127.0.0.1:5500"
 $envFile = Join-Path $env:TEMP "lambda-env-platform-admin.json"
 @{ Variables = $merged } | ConvertTo-Json -Depth 5 | Out-File -FilePath $envFile -Encoding ascii
 aws lambda update-function-configuration --function-name Order-Creation-Lambda --region $Region --profile $Profile --environment "file://$envFile" --query "FunctionName" --output text

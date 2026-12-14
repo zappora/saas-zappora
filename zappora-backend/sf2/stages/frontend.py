@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Dict
 
 from sf2.agents.swarm import run_production_swarm
-from sf2.bedrock_production import generate_production_frontend
+from sf2.bedrock_production import generate_production_frontend, generate_web_brief
 
 
 def run_frontend(state: Dict[str, Any]) -> Dict[str, Any]:
@@ -31,6 +31,7 @@ def run_frontend(state: Dict[str, Any]) -> Dict[str, Any]:
     production_html = frontend_result.get("html", "")
     project["production_html"] = production_html
     ir["productionFrontend"] = frontend_result
+    ir["webBrief"] = generate_web_brief(project)
 
     review_swarm = run_production_swarm(
         project,

@@ -48,7 +48,7 @@ s3.put_object(
 )
 cf = boto3.client("cloudfront", region_name="us-east-1")
 cf.create_invalidation(
-    DistributionId="E3QNG00FON1BAQ",
+    DistributionId="E3HXZ25EHIYOJP",
     InvalidationBatch={
         "Paths": {"Quantity": 1, "Items": [f"/live/{PROJECT_ID}/*"]},
         "CallerReference": f"hotfix-{PROJECT_ID}",

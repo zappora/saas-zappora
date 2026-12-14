@@ -60,3 +60,7 @@ Thumbs.db
 
 # ── MCP private config ──────────────────────���─────────────────────────────────
 infra/mcp/nginx/zappora-mcp.conf
+
+# Generated caches (graphify knowledge graph, hypothesis test DB)
+graphify-out/
+.hypothesis/

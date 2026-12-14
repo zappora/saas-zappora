@@ -248,7 +248,7 @@ def _prepare_html(
     app_name: str,
     s3_backup_url: str = "",
 ) -> str:
-    live_url = s3_backup_url or f"https://d1m9w6nt5ms7rk.cloudfront.net/live/{project_id}/index.html"
+    live_url = s3_backup_url or f"https://d1a9ighcp3dlyg.cloudfront.net/live/{project_id}/index.html"
     page_html = post_process_production_html(
         html,
         project=project,

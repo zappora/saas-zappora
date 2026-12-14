@@ -161,7 +161,7 @@ def _remediate_html(html: str, project: Dict[str, Any], tenant_config: Dict[str,
     if not html:
         return html
     project_id = project.get("projectId") or project.get("project_id") or "app"
-    live_url = project.get("liveUrl") or f"https://d1m9w6nt5ms7rk.cloudfront.net/live/{project_id}/index.html"
+    live_url = project.get("liveUrl") or f"https://d1a9ighcp3dlyg.cloudfront.net/live/{project_id}/index.html"
     try:
         return post_process_production_html(
             html,

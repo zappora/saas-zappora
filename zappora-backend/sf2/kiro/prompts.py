@@ -154,3 +154,40 @@ Requirements:
 - Pull-to-refresh
 - Production-grade structure, no placeholders
 """
+
+
+def web_brief_prompt(
+    *,
+    project: Dict[str, Any],
+    subvertical: str,
+    labels: Dict[str, str],
+    design_options: Dict[str, Any],
+    sections: List[str],
+) -> str:
+    """JSON-only brief for the prebuilt tenant-web shell: copy plus design choices from fixed options."""
+    options = "\n".join(f"- {k}: one of {list(v)}" for k, v in design_options.items())
+    return f"""You write the website brief for ONE real local business. Output JSON only, no markdown.
+
+{organization_brief(project)}
+Sub-category: {subvertical}
+Owner's own words: {(project.get('prompt') or '')[:600]}
+Staff are called: {labels.get('staffPlural')}. A booking is called: {labels.get('bookingSingular')}.
+
+Return exactly:
+{{"copy": {{"heroTitle": str (<=80 chars), "heroSubtitle": str (<=220), "tagline": str (<=60), "about": str (<=900),
+  "highlights": [3 short strs], "faq": [up to 5 {{"q": str, "a": str}}]}},
+  "design": {{"layout": ..., "typography": ..., "shape": ..., "tone": ..., "density": ..., "cards": ...,
+  "sectionOrder": [subset of {sections}]}}}}
+
+Design options (pick what suits THIS business and its customers, not a default):
+{options}
+
+Copy rules:
+- Plain, specific, local. Write like the owner talking to a regular customer. Mention the city if known.
+- Only claim what is true from the details above: online booking, choosing a {labels.get('staffSingular', 'staff member').lower()}, UPI/card payment.
+- Do not invent awards, years in business, customer counts, ratings, reviews, prices or certifications.
+- Banned words: unlock, elevate, seamless, world-class, revolutionize, one-stop, cutting-edge, next level,
+  transform your, unleash, embark, journey, look no further, state-of-the-art, best-in-class, game-changer.
+- FAQ answers must be practical (booking, cancellation, payment, what to bring) and must not promise policies
+  that are not stated; say "please call us" where the policy is unknown.
+"""

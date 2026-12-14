@@ -42,6 +42,12 @@
 |----------|----------|-------------|
 | `SUPERVISOR_AGENT_ID` | No | Bedrock agent ID (hardcoded: `SUPERVISOR_AGENT`) |
 
+### Lambda — SF2 deploy web (nextjs_deploy_service.py)
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `TENANT_WEB_DIST_DIR` | No | Path to the prebuilt `tenant-web/out`. Default: `tenant_web_dist/` in the Lambda package (copied by `scripts/deploy-sf2-distributed.ps1`), then `tenant-web/out` locally. If none is found, deploy falls back to the legacy single-page HTML and reports `webShell: "legacy-html"`. |
+
 ### Frontend (cognito-config.js)
 
 Hardcoded in source (not env vars):

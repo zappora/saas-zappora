@@ -21,7 +21,7 @@ def run_ir_compile(state: Dict[str, Any]) -> Dict[str, Any]:
         plan,
         project_id=project.get("project_id") or project.get("projectId") or "",
         cloudfront_domain=plan_architecture.get("hosting", {}).get("cloudFrontDomain")
-        or os.environ.get("PREVIEW_CLOUDFRONT_DOMAIN", "d1m9w6nt5ms7rk.cloudfront.net"),
+        or os.environ.get("PREVIEW_CLOUDFRONT_DOMAIN", "d1a9ighcp3dlyg.cloudfront.net"),
     )
 
     ir = finalize_production_ir(project, plan, compliance, identity)

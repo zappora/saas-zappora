@@ -16,7 +16,7 @@ from botocore.exceptions import ClientError
 PREVIEW_BUCKET = os.environ.get("PREVIEW_HOSTING_BUCKET", "zappora-previews-prod-sf1")
 PREVIEW_CLOUDFRONT_DOMAIN = os.environ.get(
     "PREVIEW_CLOUDFRONT_DOMAIN",
-    "d1m9w6nt5ms7rk.cloudfront.net",
+    "d1a9ighcp3dlyg.cloudfront.net",
 )
 ARTIFACT_BUCKET = os.environ.get("TENANT_ARTIFACTS_BUCKET") or os.environ.get(
     "SF2_ARTIFACT_BUCKET", PREVIEW_BUCKET

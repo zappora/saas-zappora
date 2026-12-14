@@ -7,7 +7,7 @@
     const scripts = document.querySelectorAll('script[src*="production-runtime-loader"]');
     const src = scripts[scripts.length - 1]?.src || '';
     const match = src.match(/^(.*\/runtime)\//);
-    return match ? match[1] : 'https://d1m9w6nt5ms7rk.cloudfront.net/runtime';
+    return match ? match[1] : 'https://d1a9ighcp3dlyg.cloudfront.net/runtime';
   })();
   const v = 'v=20';
   const assets = [

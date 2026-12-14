@@ -172,7 +172,7 @@ def persist_deployment_manifest(
             CacheControl="max-age=300",
         )
         s3_uri = f"s3://{bucket}/{key}"
-        cf_domain = os.environ.get("PREVIEW_CLOUDFRONT_DOMAIN", "d1m9w6nt5ms7rk.cloudfront.net")
+        cf_domain = os.environ.get("PREVIEW_CLOUDFRONT_DOMAIN", "d1a9ighcp3dlyg.cloudfront.net")
         https_url = f"https://{cf_domain}/{key}"
         return {"s3Uri": s3_uri, "httpsUrl": https_url, "bucket": bucket, "key": key}
     except Exception as exc:

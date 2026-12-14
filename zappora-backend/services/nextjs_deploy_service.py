@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import io
+import json
 import logging
+import os
+import zipfile
+from pathlib import Path
 from typing import Any, Dict, Optional
 
 import boto3
@@ -30,24 +35,35 @@ def _upload_monorepo_source(project_id: str, source_zip: bytes) -> str:
         return ""
 
 
-def deploy_nextjs_web(
-    *,
-    monorepo: Dict[str, Any],
-    project_id: str,
-    app_name: str,
-    tenant_config: Dict[str, Any],
-    plan_tier: str = "launch",
-    amplify_app_id: Optional[str] = None,
-    project: Optional[Dict[str, Any]] = None,
-) -> Dict[str, Any]:
-    """
-    Deploy Architecture 2 web: Next.js static export zip to Amplify.
-    Injects production runtime into the pre-rendered index.html.
-    """
-    project = project or {}
-    static_html = monorepo.get("staticHtml", "")
+def tenant_web_dist_dir() -> Optional[Path]:
+    """Prebuilt tenant-web `out/`: env override, Lambda package copy, then local repo build."""
+    candidates = [
+        os.environ.get("TENANT_WEB_DIST_DIR", ""),
+        str(Path(__file__).resolve().parents[1] / "tenant_web_dist"),
+        str(Path(__file__).resolve().parents[2] / "tenant-web" / "out"),
+    ]
+    for candidate in candidates:
+        if candidate and (Path(candidate) / "index.html").is_file():
+            return Path(candidate)
+    return None
+
+
+def build_prebuilt_web_zip(dist_dir: Path, web_config: Dict[str, Any]) -> bytes:
+    """Zip the prebuilt shell and replace its /config.json with this tenant's config."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(dist_dir.rglob("*")):
+            rel = path.relative_to(dist_dir).as_posix()
+            if path.is_file() and rel != "config.json":
+                archive.write(path, rel)
+        archive.writestr("config.json", json.dumps(web_config, indent=2))
+    return buffer.getvalue()
+
+
+def _legacy_static_zip(monorepo: Dict[str, Any], project: Dict[str, Any], tenant_config: Dict[str, Any], app_name: str) -> bytes:
+    """Pre-M0 path: single runtime-injected index.html."""
     page_html = post_process_production_html(
-        static_html,
+        monorepo.get("staticHtml", ""),
         project=project,
         tenant_config=tenant_config,
         live_url=project.get("liveUrl") or "",
@@ -63,11 +79,6 @@ def deploy_nextjs_web(
         },
     )
     page_html = inject_production_runtime(page_html, runtime_config)
-
-    # Re-zip with runtime-injected HTML
-    import io
-    import zipfile
-
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("index.html", page_html)
@@ -75,7 +86,33 @@ def deploy_nextjs_web(
             "_next/static/chunks/manifest.json",
             '{"framework":"nextjs","export":true,"architecture":2}',
         )
-    static_zip = buffer.getvalue()
+    return buffer.getvalue()
+
+
+def deploy_nextjs_web(
+    *,
+    monorepo: Dict[str, Any],
+    project_id: str,
+    app_name: str,
+    tenant_config: Dict[str, Any],
+    plan_tier: str = "launch",
+    amplify_app_id: Optional[str] = None,
+    project: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """
+    Deploy Architecture 2 web to Amplify: the prebuilt tenant-web shell plus this tenant's /config.json,
+    or the legacy runtime-injected index.html when the shell is not packaged.
+    """
+    project = project or {}
+    dist_dir = tenant_web_dist_dir()
+    web_config = monorepo.get("webConfig")
+    if dist_dir and web_config:
+        static_zip = build_prebuilt_web_zip(dist_dir, web_config)
+        web_shell = "prebuilt"
+    else:
+        logger.warning("Prebuilt tenant-web shell unavailable; deploying legacy single-page HTML.")
+        static_zip = _legacy_static_zip(monorepo, project, tenant_config, app_name)
+        web_shell = "legacy-html"
 
     source_uri = _upload_monorepo_source(project_id, monorepo.get("sourceZip", b""))
 
@@ -87,18 +124,10 @@ def deploy_nextjs_web(
         amplify_app_id=amplify_app_id,
         tenant_config=tenant_config,
     )
-    live_url = amplify_result.get("liveUrl") or amplify_result.get("websiteUrl") or ""
-    if live_url:
-        page_html = post_process_production_html(
-            page_html,
-            project={**project, "liveUrl": live_url},
-            tenant_config=tenant_config,
-            live_url=live_url,
-        )
-
     return {
         **amplify_result,
         "framework": "nextjs",
+        "webShell": web_shell,
         "architectureVersion": monorepo.get("architectureVersion", 2),
         "architectureName": monorepo.get("architectureName", "typescript-nextjs-expo"),
         "monorepoSourceS3": source_uri,

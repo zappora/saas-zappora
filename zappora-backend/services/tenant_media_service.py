@@ -49,7 +49,7 @@ def create_upload_url(
     object_id = uuid.uuid4().hex[:12]
     key = f"tenant-media/{tenant_id}/{purpose_key}/{object_id}-{safe}"
     bucket = os.environ.get("TENANT_MEDIA_BUCKET", PREVIEW_BUCKET)
-    cf_domain = os.environ.get("PREVIEW_CLOUDFRONT_DOMAIN", "d1m9w6nt5ms7rk.cloudfront.net")
+    cf_domain = os.environ.get("PREVIEW_CLOUDFRONT_DOMAIN", "d1a9ighcp3dlyg.cloudfront.net")
 
     try:
         url = boto3.client("s3").generate_presigned_url(

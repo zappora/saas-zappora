@@ -25,7 +25,7 @@ payload = {
         "COGNITO_REGION": "us-east-1",
         "RAZORPAY_KEY_ID": "rzp_test_TJLXeQ9lhCbg0O",
         "COGNITO_APP_CLIENT_ID": "3g82kingkpkr5r3tiavl3ar6p6",
-        "CLOUDFRONT_DISTRIBUTION_IDS": "E3QNG00FON1BAQ,ER5V9LFDEN3K4",
+        "CLOUDFRONT_DISTRIBUTION_IDS": "E3HXZ25EHIYOJP",
         "PAYMENTS_TABLE": "zappora-payments",
         "PRODUCTION_STATE_MACHINE_NAME": "sf2-production-deployment-v2",
         "PRODUCTION_STATE_MACHINE_NAME_V2": "sf2-production-deployment-v2",

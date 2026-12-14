@@ -22,7 +22,7 @@ aws lambda wait function-updated --function-name $FunctionName --region $Region 
 
 $PreviewEnv = @{
     PREVIEW_HOSTING_BUCKET = "zappora-previews-prod-sf1"
-    PREVIEW_CLOUDFRONT_DOMAIN = "d1m9w6nt5ms7rk.cloudfront.net"
+    PREVIEW_CLOUDFRONT_DOMAIN = "d1a9ighcp3dlyg.cloudfront.net"
     PREVIEW_JOBS_TABLE = "SF1-Preview-ZapporaJobs-completed-Previews"
 }
 $envJson = @{ Variables = $PreviewEnv } | ConvertTo-Json -Compress

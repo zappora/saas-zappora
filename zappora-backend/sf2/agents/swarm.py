@@ -118,7 +118,7 @@ def run_supervisor_plan(
 
 def _live_url_for_project(project: Dict[str, Any]) -> str:
     project_id = project.get("projectId") or project.get("project_id") or "app"
-    return f"https://d1m9w6nt5ms7rk.cloudfront.net/live/{project_id}/index.html"
+    return f"https://d1a9ighcp3dlyg.cloudfront.net/live/{project_id}/index.html"
 
 
 def _finalize_preview_html(
@@ -274,7 +274,7 @@ def run_security_agent(
         html,
         project=project,
         tenant_config=tenant_config or project.get("tenant_config") or {},
-        live_url=f"https://d1m9w6nt5ms7rk.cloudfront.net/live/{project_id}/index.html",
+        live_url=f"https://d1a9ighcp3dlyg.cloudfront.net/live/{project_id}/index.html",
     )
     validator_issues, validator_warnings = validate_production_html(html)
     if validator_issues:

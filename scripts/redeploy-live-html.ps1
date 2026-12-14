@@ -10,7 +10,7 @@ $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 $Backend = Join-Path $Root "zappora-backend"
 $Bucket = "zappora-previews-prod-sf1"
-$CfDomain = "d1m9w6nt5ms7rk.cloudfront.net"
+$CfDomain = "d1a9ighcp3dlyg.cloudfront.net"
 
 Write-Host "Redeploying live HTML for $ProjectId ..."
 

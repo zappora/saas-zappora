@@ -35,7 +35,7 @@ def main() -> int:
         message_id = args.message_id or Path(url).stem
     elif args.message_id:
         message_id = args.message_id.strip()
-        url = canonical_preview_url(f"https://d1m9w6nt5ms7rk.cloudfront.net/previews/{message_id}.html")
+        url = canonical_preview_url(f"https://d1a9ighcp3dlyg.cloudfront.net/previews/{message_id}.html")
     else:
         print("Provide --message-id or --url", file=sys.stderr)
         return 1

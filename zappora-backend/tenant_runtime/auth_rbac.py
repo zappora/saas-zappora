@@ -13,6 +13,9 @@ ROUTE_ROLES: Dict[str, Set[str]] = {
     "crm": {"admin", "owner"},
     "api-keys": {"admin", "owner"},
     "branding": {"admin", "owner"},
+    "site": {"admin", "owner"},
+    # Customers write reviews; owners moderate. Handlers in api._reviews_route enforce which method each may use.
+    "reviews": {"admin", "owner", "customer"},
     "media": {"admin", "owner", "customer", "trainer", "staff"},
     "admin": {"admin", "owner"},
     "email": {"admin", "owner", "trainer", "staff"},

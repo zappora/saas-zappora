@@ -24,7 +24,7 @@ aws lambda update-function-code `
 
 aws lambda update-function-configuration `
     --function-name $FunctionName `
-    --environment "Variables={PREVIEW_BUCKET=zappora-previews-prod-sf1,modelId=global.anthropic.claude-opus-4-6-v1,ZAPPORA_RUNTIME_LOADER_URL=https://d1m9w6nt5ms7rk.cloudfront.net/runtime/preview-runtime-loader.js?v=8}" `
+    --environment "Variables={PREVIEW_BUCKET=zappora-previews-prod-sf1,modelId=global.anthropic.claude-opus-4-6-v1,ZAPPORA_RUNTIME_LOADER_URL=https://d1a9ighcp3dlyg.cloudfront.net/runtime/preview-runtime-loader.js?v=8}" `
     --region $Region `
     --profile $Profile | Out-Null
 

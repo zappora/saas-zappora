@@ -1,0 +1,48 @@
+{
+  "configVersion": 2,
+  "appName": "Local Dev Salon",
+  "tenantId": "tenant_dev",
+  "apiUrl": "http://localhost:8787",
+  "vertical": "beauty",
+  "subvertical": "salon",
+  "modules": ["services", "booking", "packages", "team", "reviews", "location", "account", "admin_bookings", "admin_customers", "admin_analytics", "admin_reviews", "admin_website"],
+  "domainPack": {
+    "roles": {
+      "owner": { "label": "Salon Owner", "nav": ["dashboard", "stylists", "bookings", "analytics"] },
+      "stylist": { "label": "Stylist", "nav": ["schedule", "clients", "services"] },
+      "client": { "label": "Client", "nav": ["home", "book", "services"] }
+    },
+    "publicNav": ["home", "services", "pricing", "book", "contact"]
+  },
+  "roleAliases": { "admin": "owner", "trainer": "stylist", "customer": "client" },
+  "labels": {
+    "staffSingular": "Stylist",
+    "staffPlural": "Stylists",
+    "bookingSingular": "Appointment",
+    "catalogTitle": "Services",
+    "packagesTitle": "Packages & memberships"
+  },
+  "design": {
+    "layout": "split",
+    "typography": "modern",
+    "shape": "round",
+    "tone": "light",
+    "density": "airy",
+    "cards": "outline",
+    "sectionOrder": ["highlights", "services", "packages", "team", "reviews", "about", "gallery", "faq", "location"],
+    "primary": "#7c3aed"
+  },
+  "theme": { "accent": "#f59e0b" },
+  "copy": {
+    "heroTitle": "Local Dev Salon",
+    "heroSubtitle": "Cuts, colour and care from stylists who listen. Book the stylist you like.",
+    "tagline": "Local Dev Salon",
+    "about": "",
+    "highlights": ["Book your appointment online, any time", "Choose your stylist", "Pay securely with UPI or card"],
+    "faq": []
+  },
+  "business": { "phone": "", "email": "", "address": "", "city": "", "whatsapp": "" },
+  "auth": { "oauthProviders": [], "cognitoDomain": "", "cognitoClientId": "", "cognitoRegion": "us-east-1" },
+  "payments": { "razorpayKeyId": "", "currency": "INR" },
+  "features": ["booking", "payments"]
+}

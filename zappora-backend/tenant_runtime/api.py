@@ -19,6 +19,8 @@ from tenant_runtime.auth_rbac import normalize_role, role_allows
 from tenant_runtime.integrations.email_service import EmailProviderUnavailable
 from tenant_runtime.plan_gate import check_route_access
 from tenant_runtime.repository import get_entity, get_tenant, list_entities, put_entity
+from tenant_runtime import reviews as reviews_api
+from tenant_runtime.site_design import get_site, update_site
 
 COGNITO_POOL_ID = os.environ.get("COGNITO_USER_POOL_ID", "")
 COGNITO_CLIENT_ID = os.environ.get("COGNITO_APP_CLIENT_ID", "")
@@ -287,6 +289,7 @@ def get_config(tenant_id: str) -> Dict[str, Any]:
         "apiUrl": tenant.get("api_url"),
         "paymentsWebhookUrl": f"{tenant.get('api_url', '').rstrip('/')}/webhooks/razorpay",
         "status": tenant.get("status"),
+        "site": get_site(tenant_id),
     }
 
 
@@ -867,6 +870,37 @@ def _public_entity(item: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _reviews_route(
+    tenant_id: str,
+    method: str,
+    segments: List[str],
+    body: Dict[str, Any],
+    headers: Dict[str, str],
+    caller_role: Optional[str],
+    sub_path: str,
+) -> Tuple[int, Dict[str, Any]]:
+    """GET /reviews (public: published; owner token: all), GET /reviews/mine, POST /reviews, PATCH /reviews/{id}."""
+    try:
+        if method == "GET" and len(segments) == 1:
+            role = caller_role
+            if not role and (headers.get("Authorization") or headers.get("authorization")):
+                _, _err, role = _validate_tenant_access(tenant_id, headers, method=method, sub_path=sub_path)
+            return 200, reviews_api.list_reviews(tenant_id, owner_view=normalize_role(role or "") == "admin")
+        if method == "GET" and segments[1:] == ["mine"]:
+            return 200, {"bookingIds": reviews_api.booking_ids_reviewed(tenant_id, _resolve_actor(tenant_id, headers))}
+        if method == "POST" and len(segments) == 1:
+            if normalize_role(caller_role or "") != "customer":
+                return 403, {"error": "Only customers can leave reviews."}
+            return 201, {"review": reviews_api.create_review(tenant_id, body, _resolve_actor(tenant_id, headers))}
+        if method in ("PATCH", "PUT") and len(segments) == 2:
+            if normalize_role(caller_role or "") != "admin":
+                return 403, {"error": "Owner access required to moderate reviews."}
+            return 200, {"review": reviews_api.moderate_review(tenant_id, segments[1], body)}
+    except PermissionError as exc:
+        return 403, {"error": str(exc)}
+    return 405, {"error": "Method not allowed."}
+
+
 def dispatch_tenant_request(
     tenant_id: str,
     method: str,
@@ -886,7 +920,10 @@ def dispatch_tenant_request(
         return 200, get_config(tenant_id)
 
     query = query or {}
-    public_read = segments and segments[0] in ("config", "feed", "services", "packages", "stylists", "slots", "health") and method == "GET"
+    public_read = bool(segments) and method == "GET" and (
+        segments[0] in ("config", "feed", "services", "packages", "stylists", "slots", "health")
+        or segments == ["reviews"]  # published reviews only; /reviews/mine needs a token
+    )
     public_booking = segments and segments[0] == "bookings" and method == "POST"
     public_auth = (
         segments
@@ -1099,6 +1136,12 @@ def dispatch_tenant_request(
                 return 201, extended_api.create_crm_lead(tenant_id, body)
         if resource == "maps" and method == "POST":
             return 200, extended_api.geocode_location(tenant_id, body)
+        if resource == "site" and method in ("PATCH", "PUT"):
+            if normalize_role(caller_role or "") != "admin":
+                return 403, {"error": "Owner access required to edit the website."}
+            return 200, {"site": update_site(tenant_id, body)}
+        if resource == "reviews":
+            return _reviews_route(tenant_id, method, segments, body, headers, caller_role, sub_path)
         if resource == "branding":
             if method == "GET":
                 return 200, extended_api.get_branding(tenant_id)

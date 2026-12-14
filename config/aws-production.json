@@ -92,6 +92,16 @@
     "assetsBucket": "zappora-assets-343665659284",
     "assetsBucketArn": "arn:aws:s3:::zappora-assets-343665659284"
   },
+  "previewsCdn": {
+    "distributionId": "E3HXZ25EHIYOJP",
+    "distributionArn": "arn:aws:cloudfront::343665659284:distribution/E3HXZ25EHIYOJP",
+    "domain": "d1a9ighcp3dlyg.cloudfront.net",
+    "originAccessControlId": "E1JNGBU5WJCU3S",
+    "origin": "zappora-previews-343665659284",
+    "readablePrefixes": ["previews/", "live/", "runtime/", "legal/", "tenant-media/"],
+    "envVar": "PREVIEW_CLOUDFRONT_DOMAIN",
+    "corsPutOrigins": ["https://*.amplifyapp.com", "https://zappora.co", "https://www.zappora.co"]
+  },
   "apiGateway": {
     "platform": {
       "name": "zappora-platform-api-gw",

@@ -8,7 +8,7 @@ $Bucket = if ($env:ZAPPORA_PREVIEW_BUCKET) { $env:ZAPPORA_PREVIEW_BUCKET } else 
 $Prefix = if ($env:ZAPPORA_PREVIEW_ASSETS_PREFIX) { $env:ZAPPORA_PREVIEW_ASSETS_PREFIX } else { "runtime" }
 $Root = Split-Path -Parent $PSScriptRoot
 $PreviewDir = Join-Path $Root "frontend\preview"
-$AssetsBase = "https://d1m9w6nt5ms7rk.cloudfront.net/$Prefix"
+$AssetsBase = "https://d1a9ighcp3dlyg.cloudfront.net/$Prefix"
 
 if (-not (Test-Path $PreviewDir)) {
     throw "Preview directory not found: $PreviewDir"
@@ -22,7 +22,7 @@ aws s3 sync $PreviewDir "s3://$Bucket/$Prefix/" `
     --profile $Profile --region $Region
 
 Write-Host "Invalidating CloudFront cache for /$Prefix/* ..."
-$distId = "ER5V9LFDEN3K4"
+$distId = "E3HXZ25EHIYOJP"
 aws cloudfront create-invalidation `
     --distribution-id $distId `
     --paths "/$Prefix/*" `
@@ -42,4 +42,4 @@ aws lambda update-function-configuration --function-name zappora-preview-api --e
 aws lambda wait function-updated --function-name zappora-preview-api --region $Region --profile $Profile
 
 Write-Host "Done. Assets base: $AssetsBase"
-Write-Host "Verify: https://d1m9w6nt5ms7rk.cloudfront.net/$Prefix/preview-site-bridge.js?v=5"
+Write-Host "Verify: https://d1a9ighcp3dlyg.cloudfront.net/$Prefix/preview-site-bridge.js?v=5"

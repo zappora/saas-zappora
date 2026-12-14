@@ -77,7 +77,7 @@ def _load_production_config() -> Dict[str, Any]:
 def _cloudfront_distribution_id() -> str:
     data = _load_production_config()
     ids = (data.get("cloudFront") or {}).get("distributionIds") or []
-    return str(ids[0]) if ids else "E3QNG00FON1BAQ"
+    return str(ids[0]) if ids else "E3HXZ25EHIYOJP"
 
 
 def _scan_live_tenants(table_name: str) -> List[Dict[str, Any]]:

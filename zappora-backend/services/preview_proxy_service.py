@@ -38,7 +38,7 @@ def _is_allowed_preview_url(url: str) -> bool:
     return any(host.endswith(suffix) or host == suffix.lstrip(".") for suffix in ALLOWED_HOST_SUFFIXES)
 
 
-DEFAULT_PREVIEW_ASSETS_URL = "https://d1m9w6nt5ms7rk.cloudfront.net/runtime"
+DEFAULT_PREVIEW_ASSETS_URL = "https://d1a9ighcp3dlyg.cloudfront.net/runtime"
 
 
 def _assets_base() -> str:

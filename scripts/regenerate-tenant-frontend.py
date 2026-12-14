@@ -27,7 +27,7 @@ def _cloudfront_distribution_id() -> str:
         ids = data.get("cloudFrontDistributionIds") or []
         if ids:
             return str(ids[0])
-    return os.environ.get("PREVIEW_CLOUDFRONT_DISTRIBUTION_ID", "E3QNG00FON1BAQ")
+    return os.environ.get("PREVIEW_CLOUDFRONT_DISTRIBUTION_ID", "E3HXZ25EHIYOJP")
 
 
 def main() -> int:

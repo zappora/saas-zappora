@@ -38,6 +38,17 @@ if (-not $SkipLambdas) {
         if (Test-Path $src) { Copy-Item -Recurse -Force $src -Destination $Package }
     }
 
+    # Prebuilt tenant web shell (docs/specs/web-app-generation.md). Read by services/nextjs_deploy_service.py.
+    $tenantWeb = Join-Path $Root "tenant-web"
+    Push-Location $tenantWeb
+    try {
+        npm ci --no-fund --no-audit
+        if ($LASTEXITCODE -ne 0) { throw "tenant-web npm ci failed" }
+        npm run build
+        if ($LASTEXITCODE -ne 0) { throw "tenant-web build failed" }
+    } finally { Pop-Location }
+    Copy-Item -Recurse -Force (Join-Path $tenantWeb "out") (Join-Path $Package "tenant_web_dist")
+
     $configDst = Join-Path $Package "config"
     New-Item -ItemType Directory -Path $configDst -Force | Out-Null
     Copy-Item -Force (Join-Path $Root "config\plan-architecture.json") (Join-Path $configDst "plan-architecture.json")
@@ -104,7 +115,7 @@ if (-not $SkipLambdas) {
         TENANT_API_BASE_URL = "https://umb7hbo965.execute-api.us-east-1.amazonaws.com/api/v1/apps"
         GROWTH_TENANT_API_BASE_URL = "https://unqwouw33f.execute-api.us-east-1.amazonaws.com/api/v1/apps"
         PREVIEW_HOSTING_BUCKET = "zappora-previews-prod-sf1"
-        PREVIEW_CLOUDFRONT_DOMAIN = "d1m9w6nt5ms7rk.cloudfront.net"
+        PREVIEW_CLOUDFRONT_DOMAIN = "d1a9ighcp3dlyg.cloudfront.net"
         MOBILE_CODEBUILD_PROJECT = "zappora-mobile-apk-build"
         PROJECTS_TABLE_NAME = "zappora-projects"
         SES_FROM_EMAIL = "noreply@zappora.co"
