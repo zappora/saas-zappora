@@ -158,6 +158,8 @@
       "frontend": "arn:aws:lambda:us-east-1:343665659284:function:zappora-sf2-stage-frontend",
       "deployWeb": "arn:aws:lambda:us-east-1:343665659284:function:zappora-sf2-stage-deploy-web",
       "buildMobile": "arn:aws:lambda:us-east-1:343665659284:function:zappora-sf2-stage-build-mobile",
+      "infra": "arn:aws:lambda:us-east-1:343665659284:function:zappora-sf2-stage-infra",
+      "finalize": "arn:aws:lambda:us-east-1:343665659284:function:zappora-sf2-stage-finalize",
       "qaSpec": "arn:aws:lambda:us-east-1:343665659284:function:zappora-sf2-qa-spec",
       "qaBackend": "arn:aws:lambda:us-east-1:343665659284:function:zappora-sf2-qa-backend",
       "qaFrontend": "arn:aws:lambda:us-east-1:343665659284:function:zappora-sf2-qa-frontend",
@@ -230,6 +232,8 @@
     "zappora-sf2-qa-frontend": "sf2.handlers.qa_frontend.handler",
     "zappora-sf2-stage-deploy-web": "sf2.handlers.deploy_web.handler",
     "zappora-sf2-stage-build-mobile": "sf2.handlers.deploy_mobile.handler",
+    "zappora-sf2-stage-infra": "sf2.handlers.infra.handler",
+    "zappora-sf2-stage-finalize": "sf2.handlers.finalize.handler",
     "zappora-sf2-production-qa": "sf2.handlers.qa_production.handler"
   }
 }

@@ -109,12 +109,18 @@ class TestSF2ChoiceGuards(unittest.TestCase):
         """Verify next-state preservation for all check states (3.1)."""
         # Expected next states for success == true
         expected_next_states = {
-            "CheckPlanning": "IRCompile",
+            "CheckPlanning": "QASpec",
+            "CheckQASpec": "IRCompile",
             "CheckIR": "BackendBuild",
-            "CheckBackend": "FrontendBuild",
-            "CheckFrontend": "DeployWeb",
-            "CheckDeployWeb": "ProductionQA",
-            "CheckProductionQA": "MarkSucceeded",
+            "CheckBackend": "QABackend",
+            "CheckQABackend": "FrontendBuild",
+            "CheckFrontend": "QAFrontend",
+            "CheckQAFrontend": "ProvisionInfra",
+            "CheckProvisionInfra": "DeployWeb",
+            "CheckDeployWeb": "BuildMobile",
+            "CheckBuildMobile": "ProductionQA",
+            "CheckProductionQA": "Finalize",
+            "CheckFinalize": "MarkSucceeded",
         }
         
         for check_state, expected_next in expected_next_states.items():
@@ -136,14 +142,8 @@ class TestSF2ChoiceGuards(unittest.TestCase):
     
     def test_preservation_default_to_mark_failed(self):
         """Verify Default always routes to MarkFailed (3.2)."""
-        check_states = [
-            "CheckPlanning",
-            "CheckIR",
-            "CheckBackend",
-            "CheckFrontend",
-            "CheckDeployWeb",
-            "CheckProductionQA",
-        ]
+        check_states = [c for c in self.definition["States"] if c.startswith("Check")]
+
         
         for check_state in check_states:
             state_def = self.definition["States"][check_state]
@@ -165,10 +165,8 @@ class TestSF2ChoiceGuards(unittest.TestCase):
         exclude_states = {"MarkMalformedStageResult"}  # This state will be added
         
         # States that are allowed to have IsPresent/IsBoolean guards added
-        check_states = {
-            "CheckPlanning", "CheckIR", "CheckBackend",
-            "CheckFrontend", "CheckDeployWeb", "CheckProductionQA"
-        }
+        check_states = {c for c in self.definition["States"] if c.startswith("Check")}
+
         
         for state_name, state_def in self.definition["States"].items():
             if state_name in exclude_states:

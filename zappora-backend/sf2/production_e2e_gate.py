@@ -70,6 +70,40 @@ def validate_tenant_cors(api_url: str, live_url: str) -> Tuple[List[str], List[s
     return issues, warnings
 
 
+_NEXT_SCRIPT_RE = re.compile(r'<script[^>]+src="(/_next/static/[^"]+\.js)"', re.IGNORECASE)
+
+
+def _is_prebuilt_shell(html: str) -> bool:
+    """Prebuilt tenant-web shell (services/nextjs_deploy_service.py) reads /config.json instead of an inline blob."""
+    return "__ZAPPORA_PRODUCTION_CONFIG__" not in html and bool(_NEXT_SCRIPT_RE.search(html))
+
+
+def _validate_prebuilt_shell_config(live_url: str, tenant_config: Dict[str, Any] | None) -> Tuple[List[str], List[str]]:
+    """The shell's /config.json must carry the API origin and Cognito OAuth settings (tenant-web/lib/config.ts)."""
+    issues: List[str] = []
+    config_url = _origin(live_url) + "/config.json"
+    try:
+        with urllib.request.urlopen(config_url, timeout=12) as resp:
+            config = json.loads(resp.read().decode("utf-8"))
+    except Exception as exc:
+        return [f"Live app /config.json could not be loaded — auth shell cannot initialize: {exc}"], []
+    if not isinstance(config, dict):
+        return ["Live app /config.json is not a JSON object — auth shell cannot initialize"], []
+    auth = config.get("auth") if isinstance(config.get("auth"), dict) else {}
+    if not (config.get("apiUrl") or (tenant_config or {}).get("apiUrl")):
+        issues.append("Live app /config.json missing apiUrl")
+    expected_tenant = (tenant_config or {}).get("tenantId")
+    if expected_tenant and config.get("tenantId") != expected_tenant:
+        issues.append(f"Live app /config.json tenantId {config.get('tenantId')!r} does not match {expected_tenant!r}")
+    if not auth.get("cognitoClientId"):
+        issues.append("Live app /config.json missing auth.cognitoClientId — OAuth disabled")
+    if not auth.get("cognitoDomain"):
+        issues.append("Live app /config.json missing auth.cognitoDomain — OAuth disabled")
+    if not auth.get("oauthProviders"):
+        issues.append("Live app /config.json missing auth.oauthProviders — Google/Apple sign-in buttons hidden")
+    return issues, []
+
+
 def validate_live_production_shell(live_url: str, tenant_config: Dict[str, Any] | None = None) -> Tuple[List[str], List[str]]:
     """Live Amplify HTML must inject production runtime config for auth."""
     issues: List[str] = []
@@ -83,6 +117,9 @@ def validate_live_production_shell(live_url: str, tenant_config: Dict[str, Any] 
     except Exception as exc:
         issues.append(f"Could not load live app HTML for auth shell check: {exc}")
         return issues, warnings
+
+    if _is_prebuilt_shell(html):
+        return _validate_prebuilt_shell_config(live_url, tenant_config)
 
     if "__ZAPPORA_PRODUCTION_CONFIG__" not in html:
         issues.append("Live app missing __ZAPPORA_PRODUCTION_CONFIG__ — auth shell cannot initialize")
@@ -222,6 +259,13 @@ def validate_live_runtime_reachable(live_url: str) -> Tuple[List[str], List[str]
             html = resp.read().decode("utf-8", errors="replace")
     except Exception as exc:
         return [f"Live page could not be fetched for runtime check: {exc}"], []
+    if _is_prebuilt_shell(html):
+        origin = _origin(live_url)
+        for src in dict.fromkeys(_NEXT_SCRIPT_RE.findall(html)):
+            status = _http_status(origin + src)
+            if status != 200:
+                issues.append(f"Shell asset {src} returned HTTP {status or 'error'}")
+        return issues, []
     match = _LOADER_SRC_RE.search(html)
     if not match:
         return ["Live page does not load production-runtime-loader.js"], []

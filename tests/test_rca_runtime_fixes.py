@@ -112,8 +112,65 @@ class TestLiveRuntimeGate(unittest.TestCase):
         self.assertEqual(self._run("<html></html>", 200), ["Live page does not load production-runtime-loader.js"])
 
 
-class TestProductionQaMarksReady(unittest.TestCase):
-    def test_passing_production_gate_checkpoints_ready(self):
+class TestPrebuiltShellGate(unittest.TestCase):
+    """Prebuilt tenant-web shell: config comes from /config.json, runtime from /_next/ chunks."""
+
+    LIVE = "https://main.dabc.amplifyapp.com"
+    PAGE = '<script src="/_next/static/chunks/main-app-1.js" async=""></script><script src="/_next/static/chunks/app/page-2.js"></script>'
+    CONFIG = {
+        "tenantId": "tenant_x",
+        "apiUrl": "https://api.example/apps/tenant_x",
+        "auth": {"oauthProviders": ["google"], "cognitoDomain": "d", "cognitoClientId": "c"},
+    }
+
+    def _fake(self, config, asset_status=200):
+        def fake(req, timeout=0):
+            url = req if isinstance(req, str) else req.full_url
+            if url.endswith("/config.json"):
+                return _resp(json.dumps(config))
+            if "/_next/" in url:
+                if asset_status != 200:
+                    raise urllib.error.HTTPError(url, asset_status, "x", {}, io.BytesIO())
+                return _resp("", 200)
+            return _resp(self.PAGE)
+        return fake
+
+    def _shell(self, config):
+        with mock.patch.object(gate.urllib.request, "urlopen", side_effect=self._fake(config)):
+            return gate.validate_live_production_shell(self.LIVE, {"tenantId": "tenant_x"})[0]
+
+    def _runtime(self, asset_status):
+        with mock.patch.object(gate.urllib.request, "urlopen", side_effect=self._fake(self.CONFIG, asset_status)):
+            return gate.validate_live_runtime_reachable(self.LIVE)[0]
+
+    def test_complete_config_passes(self):
+        self.assertEqual(self._shell(self.CONFIG), [])
+
+    def test_missing_oauth_settings_fail(self):
+        issues = self._shell({**self.CONFIG, "auth": {}})
+        self.assertEqual(len(issues), 3)
+        self.assertTrue(all("auth." in i for i in issues))
+
+    def test_wrong_tenant_fails(self):
+        issues = self._shell({**self.CONFIG, "tenantId": "tenant_other"})
+        self.assertIn("does not match", issues[0])
+
+    def test_shell_assets_load(self):
+        self.assertEqual(self._runtime(200), [])
+
+    def test_broken_shell_asset_fails(self):
+        issues = self._runtime(404)
+        self.assertEqual(len(issues), 2)
+        self.assertIn("HTTP 404", issues[0])
+
+    def test_legacy_page_still_needs_loader(self):
+        with mock.patch.object(gate.urllib.request, "urlopen", return_value=_resp("<html>no shell</html>")):
+            self.assertEqual(gate.validate_live_runtime_reachable(self.LIVE)[0],
+                             ["Live page does not load production-runtime-loader.js"])
+
+
+class TestProductionQaDoesNotMarkReady(unittest.TestCase):
+    def test_passing_production_gate_leaves_ready_to_finalize(self):
         from sf2.handlers import base
 
         state = {"web_deploy": {"liveUrl": "https://main.dabc.amplifyapp.com"}}
@@ -124,9 +181,7 @@ class TestProductionQaMarksReady(unittest.TestCase):
              mock.patch.object(base, "checkpoint") as cp:
             out = base.run_qa_handler({}, None, gate_name="production", gate_fn=lambda s: {"passed": True})
         self.assertTrue(out["success"])
-        args, kwargs = cp.call_args
-        self.assertEqual((kwargs["status"], kwargs["percent"]), ("ready", 100))
-        self.assertEqual(args[2]["dashboardUrl"], "https://main.dabc.amplifyapp.com/admin")
+        self.assertNotIn("status", cp.call_args.kwargs)
 
     def test_other_gates_unchanged(self):
         from sf2.handlers import base
