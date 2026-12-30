@@ -76,6 +76,14 @@ class AppAuthTestCase(unittest.TestCase):
         ticket = done["redirectUrl"].split("ticket=")[1]
         return done, ticket, state
 
+    def login_with(self, tenant_id, identity, resolver, origin="https://a.example.com"):
+        """Like login(), but with a caller-supplied role resolver (e.g. the real api._resolve_role_for_email)."""
+        self.resolver, previous = resolver, self.resolver
+        try:
+            return self.login(tenant_id, identity, origin=origin)
+        finally:
+            self.resolver = previous
+
 
 class TestStart(AppAuthTestCase):
     def test_returns_google_url_with_pkce_and_openid_scopes(self):
@@ -354,6 +362,23 @@ class TestTenantApiWiring(AppAuthTestCase):
             _, body = self.call(APP_A, "POST", "account/delete", {"confirm": True}, token=token)
         client.assert_not_called()
         self.assertFalse(body["cognitoDisabled"])
+
+    def test_an_existing_customer_is_promoted_once_the_owner_email_is_recorded(self):
+        """Regression: the member's own row used to decide their role, so owners stayed customers forever."""
+        self._store_backed()
+
+        def list_users(tenant_id, entity_type, limit=100):
+            return [i for (t, _), i in self.store.items.items() if t == tenant_id and i.get("entity_type") == entity_type]
+
+        tenant = {**TENANTS[APP_A], "owner_email": ""}
+        with mock.patch.object(self.api, "get_tenant", lambda tid: tenant), \
+             mock.patch.object(self.api, "list_entities", list_users), \
+             mock.patch("services.provisioned_access.get_provisioned_access", return_value={}):
+            _, ticket, _ = self.login_with(APP_A, self.identity, self.api._resolve_role_for_email)
+            self.assertEqual(app_auth.redeem_ticket(APP_A, {"ticket": ticket, "secret": SECRET})["role"], "customer")
+            tenant["owner_email"] = "owner@a.com"  # the owner is now on record
+            _, ticket, _ = self.login_with(APP_A, self.identity, self.api._resolve_role_for_email)
+            self.assertEqual(app_auth.redeem_ticket(APP_A, {"ticket": ticket, "secret": SECRET})["role"], "admin")
 
     def test_google_member_cannot_use_the_local_password_path(self):
         self.session_for(APP_A, {"sub": "g-7", "email": "g@gmail.com", "name": "G"}, "https://a.example.com")

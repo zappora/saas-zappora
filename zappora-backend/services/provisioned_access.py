@@ -34,6 +34,7 @@ def _owner_email_from_project(project: Dict[str, Any]) -> str:
         or {}
     )
     candidates = [
+        project.get("verifiedOwnerEmail"),  # from the signed-in platform user, set server-side at deploy
         org.get("email"),
         project.get("ownerEmail"),
         workspace.get("ownerEmail"),

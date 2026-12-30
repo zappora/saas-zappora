@@ -25,6 +25,7 @@ def _start_production_pipeline(
     payload: Dict[str, Any],
     payment: Dict[str, Any],
     owner_user_id: str = "",
+    owner_email: str = "",
 ) -> Dict[str, Any]:
     order_id = payment.get("razorpayOrderId")
     if order_id:
@@ -47,6 +48,7 @@ def _start_production_pipeline(
         "payment": payment,
         "paymentVerified": True,
         "source": "api_deploy",
+        "verifiedOwnerEmail": owner_email,  # set here from the verified token; any value sent by the browser is overwritten
         "region": os.environ.get("AWS_REGION", "us-east-1"),
         "amplifyAppId": os.environ.get("AMPLIFY_APP_ID", "d3iz5vdnddoo6u"),
         "cloudFrontDistributionIds": os.environ.get("CLOUDFRONT_DISTRIBUTION_IDS", "E3HXZ25EHIYOJP").split(","),
@@ -121,12 +123,15 @@ def _resolve_deployment_artifacts(stored: Dict[str, Any] | None, deployment: Dic
     )
 
 
-def _verified_user_id(event: Dict[str, Any]) -> str:
-    """Cognito ``sub`` from a valid Bearer token, or "" when absent or invalid."""
+def _verified_identity(event: Dict[str, Any]) -> Dict[str, str]:
+    """Platform identity from a valid Bearer token: ``sub``, and ``email`` only when Cognito marks it verified.
+
+    Empty strings mean absent or invalid. The email is what makes someone the owner of the app they deploy.
+    """
     headers = event.get("headers") or {}
     auth = headers.get("authorization") or headers.get("Authorization") or ""
     if not auth.lower().startswith("bearer "):
-        return ""
+        return {"sub": "", "email": ""}
     try:
         from api.create_order import _validate_token
 
@@ -139,8 +144,15 @@ def _verified_user_id(event: Dict[str, Any]) -> str:
             },
         )
     except Exception:  # noqa: BLE001 - an unverifiable token means "no user"
-        return ""
-    return str(claims.get("sub") or "").strip()
+        return {"sub": "", "email": ""}
+    verified = claims.get("email_verified") in (True, "true")
+    email = str(claims.get("email") or "").strip().lower() if verified else ""
+    return {"sub": str(claims.get("sub") or "").strip(), "email": email}
+
+
+def _verified_user_id(event: Dict[str, Any]) -> str:
+    """Cognito ``sub`` from a valid Bearer token, or "" when absent or invalid."""
+    return _verified_identity(event)["sub"]
 
 
 def _handle_onboarding(event: Dict[str, Any], context) -> Dict[str, Any]:
@@ -174,7 +186,10 @@ def _handle_deploy(event: Dict[str, Any], context) -> Dict[str, Any]:
     if payment.get("razorpayPaymentId") and not payment.get("razorpaySignature"):
         payment["razorpaySignature"] = billing.get("razorpaySignature")
     try:
-        deployment = _start_production_pipeline(body, payment, owner_user_id=_verified_user_id(event))
+        identity = _verified_identity(event)
+        deployment = _start_production_pipeline(
+            body, payment, owner_user_id=identity["sub"], owner_email=identity["email"]
+        )
     except ValueError as exc:
         return response(400, {"error": str(exc)})
     return response(200, {"success": True, "deployment": deployment})

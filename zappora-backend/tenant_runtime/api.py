@@ -700,6 +700,8 @@ def _hash_password(password: str) -> str:
 def _find_local_user(tenant_id: str, email: str) -> Optional[Dict[str, Any]]:
     email = email.strip().lower()
     for item in list_entities(tenant_id, "USER", limit=50):
+        if item.get("provider") in ("google", "qa"):
+            continue  # Google members are not seeded accounts; their own row must never decide their role
         if (item.get("email") or "").lower() == email:
             return item
     return None
