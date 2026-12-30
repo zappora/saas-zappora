@@ -62,9 +62,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSessionState(s);
   }, []);
   const signOut = useCallback(() => {
+    // Ends the server session first: the request reads the token before it is cleared below.
+    if (config) void createApi(config.apiUrl).logout().catch(() => undefined);
     clearSession();
     setSessionState(null);
-  }, []);
+  }, [config]);
   const refreshSite = useCallback(async () => {
     if (base) setConfig(mergeSite(base, await loadSite(base.apiUrl)));
   }, [base]);

@@ -1,4 +1,5 @@
 from sf2.handlers.base import run_stage_handler
+from tenant_runtime.app_auth import cognito_enabled
 from sf2.pipeline_state import save_bytes, save_json, save_text
 from sf2.quality_gate import validate_live_frontend_url
 
@@ -48,7 +49,7 @@ def _work(state, deployment_id):
             pass
 
     oauth_sync = {}
-    if live_url and tenant_id:
+    if live_url and tenant_id and cognito_enabled():
         try:
             from services.cognito_oauth_service import sync_tenant_oauth_rbac
 

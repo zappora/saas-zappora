@@ -445,7 +445,16 @@ def validate_tenant_features(
 
     checks: Dict[str, Any] = {"providers": provider_status(), "features": features, "modules": {}}
     app_name = str(ir.get("appName") or (tenant_config or {}).get("appName") or "App")
-    bearer_token = _obtain_admin_bearer_token(api_url, app_name=app_name)
+    from contextlib import ExitStack
+
+    from tenant_runtime import app_auth
+
+    stack = ExitStack()  # closed before returning so the in-process QA session is removed
+    tenant_id = (tenant_config or {}).get("tenantId") or ""
+    if not app_auth.cognito_enabled() and tenant_id:
+        bearer_token = stack.enter_context(app_auth.qa_session(tenant_id, "admin"))
+    else:
+        bearer_token = _obtain_admin_bearer_token(api_url, app_name=app_name)
 
     tier_issues, tier_warnings = validate_plan_tier_production_defaults(tenant=tenant, features=features)
     issues.extend(tier_issues)
@@ -476,4 +485,5 @@ def validate_tenant_features(
         issues.extend(feat_issues)
         warnings.extend(feat_warnings)
 
+    stack.close()
     return issues, warnings, checks

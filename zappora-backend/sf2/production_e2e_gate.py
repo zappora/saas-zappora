@@ -95,12 +95,8 @@ def _validate_prebuilt_shell_config(live_url: str, tenant_config: Dict[str, Any]
     expected_tenant = (tenant_config or {}).get("tenantId")
     if expected_tenant and config.get("tenantId") != expected_tenant:
         issues.append(f"Live app /config.json tenantId {config.get('tenantId')!r} does not match {expected_tenant!r}")
-    if not auth.get("cognitoClientId"):
-        issues.append("Live app /config.json missing auth.cognitoClientId — OAuth disabled")
-    if not auth.get("cognitoDomain"):
-        issues.append("Live app /config.json missing auth.cognitoDomain — OAuth disabled")
-    if not auth.get("oauthProviders"):
-        issues.append("Live app /config.json missing auth.oauthProviders — Google/Apple sign-in buttons hidden")
+    if "google" not in (auth.get("providers") or []):
+        issues.append("Live app /config.json does not enable Google sign-in")
     return issues, []
 
 
@@ -339,6 +335,51 @@ def validate_catalog_api(api_url: str) -> Tuple[List[str], List[str]]:
     return issues, warnings
 
 
+def validate_google_start(api_url: str, live_url: str) -> Tuple[List[str], List[str]]:
+    """Google sign-in must start from the live origin and return a Google URL (proves secrets and origin are set)."""
+    issues: List[str] = []
+    origin = _origin(live_url)
+    if not api_url or not origin:
+        return issues, []
+    status, body = _json_request(
+        api_url.rstrip("/") + "/auth/google/start",
+        method="POST",
+        payload={"challenge": "A" * 43},
+        headers={"Origin": origin},
+    )
+    if status != 200 or not str(body.get("authorizeUrl") or "").startswith("https://accounts.google.com/"):
+        issues.append(f"Google sign-in did not start (HTTP {status}): {body.get('error', 'no authorizeUrl returned')}")
+    return issues, []
+
+
+def validate_session_isolation(api_url: str, tenant_config: Optional[Dict[str, Any]] = None) -> Tuple[List[str], List[str]]:
+    """Google-only apps: owner session works, customer session is refused, another app's session is useless."""
+    issues: List[str] = []
+    tenant_id = (tenant_config or {}).get("tenantId") or ""
+    if not api_url or not tenant_id:
+        return issues, []
+    from tenant_runtime import app_auth
+
+    url = api_url.rstrip("/") + "/customers"
+
+    def status_for(token: str) -> int:
+        return _json_request(url, headers={"Authorization": f"Bearer {token}"})[0]
+
+    with app_auth.qa_session(tenant_id, "admin") as token:
+        code = status_for(token)
+        if code != 200:
+            issues.append(f"Owner session could not open owner routes (HTTP {code})")
+    with app_auth.qa_session(tenant_id, "customer") as token:
+        code = status_for(token)
+        if code != 403:
+            issues.append(f"A customer session reached owner-only routes (HTTP {code})")
+    with app_auth.qa_session("tenant-qa-isolation-probe", "admin") as token:
+        code = status_for(token)
+        if code != 401:
+            issues.append(f"A session from another app was accepted (HTTP {code}); apps are not isolated")
+    return issues, []
+
+
 def validate_customer_portal_journey(
     api_url: str,
     tenant_config: Optional[Dict[str, Any]] = None,
@@ -349,6 +390,14 @@ def validate_customer_portal_journey(
     if not api_url:
         return issues, warnings
     base = api_url.rstrip("/")
+    from tenant_runtime import app_auth
+
+    if not app_auth.cognito_enabled():
+        tenant_id = (tenant_config or {}).get("tenantId") or ""
+        if not tenant_id:
+            return issues, warnings
+        with app_auth.qa_session(tenant_id, "customer") as qa_token:
+            return _customer_journey_checks(base, "qa-customer@zappora-qa.invalid", qa_token)
     token = ""
     email = ""
     password = "Member@123"
@@ -391,6 +440,12 @@ def validate_customer_portal_journey(
     if not token:
         issues.append("Customer auth smoke did not return accessToken")
         return issues, warnings
+    return _customer_journey_checks(base, email, token)
+
+
+def _customer_journey_checks(base: str, email: str, token: str) -> Tuple[List[str], List[str]]:
+    issues: List[str] = []
+    warnings: List[str] = []
     auth_headers = {"Authorization": f"Bearer {token}"}
     pay_status, pay_body = _json_request(
         f"{base}/payments",
@@ -454,14 +509,17 @@ def run_production_e2e_gate(
     warnings.extend(shell_warnings)
     checks["liveAuthShell"] = len(shell_issues) == 0
 
-    oauth_issues, oauth_warnings = validate_oauth_authorize(api_url, live_url)
+    from tenant_runtime import app_auth
+
+    start_check = validate_oauth_authorize if app_auth.cognito_enabled() else validate_google_start
+    oauth_issues, oauth_warnings = start_check(api_url, live_url)
     issues.extend(oauth_issues)
     warnings.extend(oauth_warnings)
     checks["oauthAuthorize"] = len(oauth_issues) == 0
 
     admin = (tenant_config or {}).get("provisionedAccess", {}).get("admin", {})
     admin_signin_ok = True
-    if admin.get("email") and admin.get("password"):
+    if app_auth.cognito_enabled() and admin.get("email") and admin.get("password"):
         signin_url = api_url.rstrip("/") + "/auth/signin"
         payload = json.dumps({"email": admin["email"], "password": admin["password"]}).encode("utf-8")
         req = urllib.request.Request(
@@ -481,7 +539,12 @@ def run_production_e2e_gate(
         except Exception as exc:
             admin_signin_ok = False
             issues.append(f"Provisioned admin sign-in smoke test failed: {exc}")
-    checks["adminPasswordSignIn"] = admin_signin_ok
+    if not app_auth.cognito_enabled():
+        isolation_issues, _ = validate_session_isolation(api_url, tenant_config)
+        issues.extend(isolation_issues)
+        admin_signin_ok = not isolation_issues
+        checks["appIsolation"] = admin_signin_ok
+    checks["adminPasswordSignIn"] = admin_signin_ok  # with Cognito off this means owner/customer/foreign session checks
 
     runtime_issues, runtime_warnings = validate_runtime_assets()
     live_rt_issues, _ = validate_live_runtime_reachable(live_url) if live_url else ([], [])

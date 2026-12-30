@@ -137,6 +137,7 @@ def build_tenant_web_config(
     """
     from services.html_completeness import _branding_context
     from services.runtime_config import build_client_runtime_config
+    from tenant_runtime.app_auth import cognito_enabled
     from sf2.web_modules import build_copy, build_design, detect_subvertical, get_profile, resolve_modules
 
     app_name = ir.get("appName") or project.get("appName") or "App"
@@ -166,12 +167,7 @@ def build_tenant_web_config(
         },
         "copy": build_copy(app_name, str(branding.get("city") or ""), profile, brief.get("copy")),
         "business": {k: str(branding.get(k) or "") for k in ("phone", "email", "address", "city", "whatsapp")},
-        "auth": {
-            "oauthProviders": runtime.get("oauthProviders") or [],
-            "cognitoDomain": runtime.get("cognitoDomain") or "",
-            "cognitoClientId": runtime.get("cognitoClientId") or "",
-            "cognitoRegion": runtime.get("cognitoRegion") or "us-east-1",
-        },
+        "auth": {"providers": ["google"], "emailLogin": cognito_enabled()},
         "payments": {"razorpayKeyId": runtime.get("razorpayKeyId") or "", "currency": "INR"},
         "features": features,
     }

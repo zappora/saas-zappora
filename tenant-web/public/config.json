@@ -42,7 +42,7 @@
     "faq": []
   },
   "business": { "phone": "", "email": "", "address": "", "city": "", "whatsapp": "" },
-  "auth": { "oauthProviders": [], "cognitoDomain": "", "cognitoClientId": "", "cognitoRegion": "us-east-1" },
+  "auth": { "providers": ["google"], "emailLogin": false },
   "payments": { "razorpayKeyId": "", "currency": "INR" },
   "features": ["booking", "payments"]
 }

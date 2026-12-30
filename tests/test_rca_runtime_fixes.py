@@ -120,7 +120,7 @@ class TestPrebuiltShellGate(unittest.TestCase):
     CONFIG = {
         "tenantId": "tenant_x",
         "apiUrl": "https://api.example/apps/tenant_x",
-        "auth": {"oauthProviders": ["google"], "cognitoDomain": "d", "cognitoClientId": "c"},
+        "auth": {"providers": ["google"], "emailLogin": False},
     }
 
     def _fake(self, config, asset_status=200):
@@ -146,10 +146,9 @@ class TestPrebuiltShellGate(unittest.TestCase):
     def test_complete_config_passes(self):
         self.assertEqual(self._shell(self.CONFIG), [])
 
-    def test_missing_oauth_settings_fail(self):
-        issues = self._shell({**self.CONFIG, "auth": {}})
-        self.assertEqual(len(issues), 3)
-        self.assertTrue(all("auth." in i for i in issues))
+    def test_app_without_google_sign_in_fails(self):
+        issues = self._shell({**self.CONFIG, "auth": {"providers": [], "emailLogin": False}})
+        self.assertEqual(issues, ["Live app /config.json does not enable Google sign-in"])
 
     def test_wrong_tenant_fails(self):
         issues = self._shell({**self.CONFIG, "tenantId": "tenant_other"})

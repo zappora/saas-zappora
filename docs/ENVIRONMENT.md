@@ -99,3 +99,16 @@ pip install -r requirements.txt
 - **CI:** GitHub Actions secrets
 
 Never commit `.env`, `amplify_outputs.json`, or API keys.
+
+## Generated-App Google Sign-In
+
+| Variable | Purpose | Secret |
+|----------|---------|--------|
+| `APP_AUTH_GOOGLE_CLIENT_ID` | Google OAuth web client ID (apps) | No |
+| `APP_AUTH_GOOGLE_CLIENT_SECRET` or `APP_AUTH_GOOGLE_CLIENT_SECRET_ARN` | Google client secret; the `_ARN` form reads Secrets Manager | Yes |
+| `APP_AUTH_STATE_KEY` or `APP_AUTH_STATE_KEY_ARN` | Random 32+ byte key that signs the login `state` | Yes |
+| `APP_AUTH_REDIRECT_URI` | Google redirect URI (default `https://zappora.co/auth/app-callback.html`) | No |
+| `APP_AUTH_SESSION_HOURS` | App session lifetime (default `168`) | No |
+| `APP_AUTH_COGNITO_ENABLED` | `true` re-enables legacy Cognito password/OAuth for apps (default off) | No |
+
+Set on the Lambda that serves the tenant API (`zappora-platform-api`). The SF2 deploy-web stage only reads `APP_AUTH_COGNITO_ENABLED`.

@@ -4,12 +4,13 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useApp } from "@/components/AppProvider";
 import { ErrorNote, Page } from "@/components/Frame";
+import { safeReturnPath, startGoogleLogin } from "@/lib/googleLogin";
 import { isStaff } from "@/lib/session";
 
 // Public sign-up creates customer accounts only (enforced server-side in tenant_runtime.api.signup).
 // Google/Apple OAuth stays on the existing platform callback flow; wiring it here is M1 scope.
 export default function AuthPage() {
-  const { api, signIn } = useApp();
+  const { api, signIn, config } = useApp();
   const router = useRouter();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [name, setName] = useState("");
@@ -17,6 +18,20 @@ export default function AuthPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  const showGoogle = config.auth.providers.includes("google");
+  const showPassword = config.auth.emailLogin;
+
+  async function google() {
+    setBusy(true);
+    setError("");
+    try {
+      await startGoogleLogin(api, safeReturnPath(new URLSearchParams(window.location.search).get("next")));
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -40,8 +55,15 @@ export default function AuthPage() {
   }
 
   return (
-    <Page title={mode === "signin" ? "Sign in" : "Create your account"}>
+    <Page title={showPassword ? (mode === "signin" ? "Sign in" : "Create your account") : "Sign in or create your account"}>
       <ErrorNote message={error} />
+      {showGoogle ? (
+        <button type="button" className="btn" disabled={busy} onClick={google}>
+          {busy ? "Please wait…" : "Continue with Google"}
+        </button>
+      ) : null}
+      {showPassword ? (
+      <>
       <form className="form narrow" onSubmit={submit}>
         {mode === "signup" ? (
           <label>Name <input required value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></label>
@@ -60,6 +82,8 @@ export default function AuthPage() {
           {mode === "signin" ? "Create an account" : "Sign in"}
         </button>
       </p>
+      </>
+      ) : null}
     </Page>
   );
 }

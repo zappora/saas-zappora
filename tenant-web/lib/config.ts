@@ -43,7 +43,7 @@ export type TenantConfig = {
   theme: { accent: string };
   copy: Copy;
   business: { phone: string; email: string; address: string; city: string; whatsapp: string };
-  auth: { oauthProviders: string[]; cognitoDomain: string; cognitoClientId: string; cognitoRegion: string };
+  auth: { providers: string[]; emailLogin: boolean };
   payments: { razorpayKeyId: string; currency: string };
   features: string[];
   media?: { heroImageUrl: string; logoUrl: string; galleryImages: string[] };

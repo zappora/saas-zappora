@@ -54,6 +54,15 @@ def get_entity(tenant_id: str, entity_sk: str) -> Optional[Dict[str, Any]]:
     return response.get("Item")
 
 
+def consume_entity(tenant_id: str, entity_sk: str) -> Optional[Dict[str, Any]]:
+    """Atomically delete an item and return it (None if absent): single-use tokens, session logout."""
+    response = _data_table().delete_item(
+        Key={"tenant_id": tenant_id, "entity_sk": entity_sk},
+        ReturnValues="ALL_OLD",
+    )
+    return response.get("Attributes")
+
+
 def put_entity(tenant_id: str, entity_type: str, payload: Dict[str, Any], entity_id: Optional[str] = None) -> Dict[str, Any]:
     entity_id = entity_id or str(uuid.uuid4())
     entity_sk = f"{entity_type}#{entity_id}"

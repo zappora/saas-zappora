@@ -122,3 +122,24 @@ Login → Store tokens → API calls with Bearer token
 - Nonce validation prevents replay attacks on OAuth callback
 - Pending PKCE state expires after 10 minutes
 - Never expose Cognito client secret (public client, PKCE-only)
+
+## Generated-App Authentication (Google)
+
+This section covers customers, staff and owners of apps Zappora generates. The platform dashboard (above) is unchanged and still uses Cognito.
+
+**Google sign-in, no Cognito.** Every generated app signs people in with Google. Sign-up and login are the same click. Code: `tenant_runtime/app_auth.py`.
+
+1. The app calls `POST {apiUrl}/auth/google/start` with a challenge (SHA-256 of a secret held only in that browser tab). The API checks the request `Origin` against the app's own allowed origins (tenant record: `live_url`, `identity.webUrl`, `custom_domain`), stores a single-use state row, and returns the Google URL (PKCE S256, scopes `openid email profile`, `prompt=select_account`).
+2. Google redirects to the fixed relay page `https://zappora.co/auth/app-callback.html` (`frontend/auth/app-callback.js`). The signed `state` carries the app's own API address; the relay posts `{code, state}` to `{apiUrl}/auth/google/complete`.
+3. The API verifies the state signature and expiry, consumes the stored state, exchanges the code with Google using the client secret, verifies the ID token (signature via Google JWKS, `aud`, `iss`, `nonce`, `email_verified`), creates or updates the member, and returns a redirect to the app's `/auth/done/?ticket=...` (ticket valid 60 seconds, single use).
+4. The app page calls `POST {apiUrl}/auth/google/redeem` with the ticket and its browser-held secret and receives an opaque `sess_...` session token.
+
+**Isolation.** Every row (`USER#{google sub}`, `APP_SESSION#{sha256}`, `AUTH_STATE#`, `AUTH_TICKET#`) lives in that app's `tenant_id` partition of `zappora-tenant-data`. A session is looked up in the partition named by the request URL, so it is useless in any other app. The same Google account is a separate member (and separate role) in each app. Owners are the tenant `owner_email`/provisioned admin; everyone else is a `customer`. Roles are read from the member row on every request. Suspending a member (`status != active`) ends access immediately.
+
+**Sessions.** Server-side only. Only the SHA-256 of the token is stored. Default lifetime 7 days (`APP_AUTH_SESSION_HOURS`). `POST /auth/logout` deletes the session.
+
+**Cognito is an option, off by default.** `APP_AUTH_COGNITO_ENABLED=true` re-enables the legacy password and Cognito-hosted OAuth routes (`/auth/signin`, `/auth/signup`, `/auth/oauth/*`), Cognito token acceptance, Cognito user seeding at provisioning, and callback registration at deploy. Nothing else changes, because sessions are ours. Cost note: Cognito bills per monthly active user; Google sign-in has no per-user fee.
+
+**Quality gates** do not use passwords. They mint short-lived in-process sessions (`app_auth.qa_session`) and check: Google sign-in starts from the live origin, an owner session reaches owner routes, a customer session is refused, and a session from another app is rejected.
+
+**Known limits.** No per-IP rate limit on `/auth/google/*` beyond API Gateway plan throttling (add a WAF rate rule before wide public launch). Expired state/ticket/session rows are rejected in code but only removed if DynamoDB TTL is enabled on the `ttl` attribute of `zappora-tenant-data`. Previews (shared CloudFront origin) have no login. No MFA or email/password for app customers unless Cognito is enabled.

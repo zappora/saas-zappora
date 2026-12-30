@@ -49,6 +49,22 @@ def _tenant_id_from_project(project: Dict[str, Any], ir: Dict[str, Any]) -> str:
     )
 
 
+def _unique_tenant_id(tenant_id: str, project_id: str) -> str:
+    """Two apps must never share a tenant: the id can come from a business name, so a clash gets a suffix.
+
+    Same id + same project is a redeploy (idempotent). Same id + different project is another app,
+    which would otherwise overwrite the first app's owner, API key and data partition.
+    """
+    try:
+        existing = get_tenant(tenant_id)
+    except Exception:
+        return tenant_id
+    owner_project = (existing or {}).get("project_id")
+    if not existing or not owner_project or owner_project == project_id:
+        return tenant_id
+    return f"{tenant_id}-{hashlib.sha256(project_id.encode()).hexdigest()[:8]}"
+
+
 def _generate_api_key(tenant_id: str, project_id: str) -> str:
     seed = f"{tenant_id}:{project_id}:{secrets.token_hex(8)}"
     return f"zpk_{hashlib.sha256(seed.encode()).hexdigest()[:40]}"
@@ -68,8 +84,8 @@ def provision_tenant_runtime(
     Create or update tenant record, seed business data, return live API config.
     Idempotent per tenant_id + project_id.
     """
-    tenant_id = _tenant_id_from_project(project, ir)
     project_id = ir.get("projectId", "")
+    tenant_id = _unique_tenant_id(_tenant_id_from_project(project, ir), project_id)
     identity = ir.get("identity") or {}
     vertical = ir.get("vertical", "default")
     app_name = ir.get("appName", "App")

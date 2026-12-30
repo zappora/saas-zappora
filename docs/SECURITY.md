@@ -125,3 +125,12 @@ Apply to production:
 - [ ] Dependencies up to date
 - [ ] Webhook signature verification
 - [ ] Rate limiting on public endpoints
+
+## Generated-App Sign-In (Google)
+
+- Login state is HMAC-signed, single use and expires in 10 minutes; Google PKCE (S256) and an ID-token nonce are enforced.
+- The return origin comes from the tenant record, never from the request. The one-time ticket is bound to a secret that never leaves the browser tab.
+- Session tokens are random and stored hashed; roles are read from the member row on every request; sessions are looked up only in the app named by the URL.
+- Only verified Google email addresses are accepted.
+- Tenant ids are made unique per project at provisioning (`_unique_tenant_id`) so two apps can never share an owner or data partition.
+- The Google client secret and state key belong in Secrets Manager (`*_ARN`) or Lambda env, never in browser code or the repo.

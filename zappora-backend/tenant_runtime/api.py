@@ -14,7 +14,7 @@ import boto3
 from botocore.exceptions import ClientError
 
 from tenant_runtime import extended_api
-from tenant_runtime import ai_assistant, oauth_auth, role_management, vertical_modules
+from tenant_runtime import ai_assistant, app_auth, oauth_auth, role_management, vertical_modules
 from tenant_runtime.auth_rbac import normalize_role, role_allows
 from tenant_runtime.integrations.email_service import EmailProviderUnavailable
 from tenant_runtime.plan_gate import check_route_access
@@ -24,6 +24,7 @@ from tenant_runtime.site_design import get_site, update_site
 
 COGNITO_POOL_ID = os.environ.get("COGNITO_USER_POOL_ID", "")
 COGNITO_CLIENT_ID = os.environ.get("COGNITO_APP_CLIENT_ID", "")
+COGNITO_OFF_MESSAGE = "Password sign-in is not enabled for this app. Please continue with Google."
 
 
 def _production_auth_required() -> bool:
@@ -47,11 +48,13 @@ def _resolve_actor(tenant_id: str, headers: Dict[str, str]) -> str:
     auth = headers.get("authorization") or headers.get("Authorization", "")
     if auth.startswith("Bearer "):
         token = auth[7:].strip()
+        if token.startswith(app_auth.SESSION_PREFIX):
+            return (app_auth.session_identity(tenant_id, token) or {}).get("email") or "anonymous"
         if token.startswith("local_"):
             session = _find_local_session(tenant_id, token)
             if session:
                 return session.get("email") or session.get("userId") or session.get("role") or "local-user"
-        if COGNITO_POOL_ID:
+        if COGNITO_POOL_ID and app_auth.cognito_enabled():
             try:
                 client = boto3.client("cognito-idp")
                 response = client.get_user(AccessToken=token)
@@ -111,6 +114,22 @@ def _validate_tenant_access(
         return tenant, None, "admin"
     if auth.startswith("Bearer "):
         token = auth[7:].strip()
+        if token.startswith(app_auth.SESSION_PREFIX):
+            identity = app_auth.session_identity(tenant_id, token)  # looked up in THIS app only
+            if identity:
+                if compliance_zone in ("B", "C"):
+                    from services.compliance_audit import log_event
+
+                    log_event(
+                        tenant_id=tenant_id,
+                        action=f"{method} /{sub_path}".strip(),
+                        resource=(sub_path.split("/")[0] if sub_path else "root"),
+                        actor=identity["email"],
+                        zone=compliance_zone,
+                        vertical=vertical,
+                        metadata={"outcome": "allowed", "role": identity["role"]},
+                    )
+                return tenant, None, identity["role"]
         if token.startswith("local_"):
             session = _find_local_session(tenant_id, token)
             if session:
@@ -141,7 +160,7 @@ def _validate_tenant_access(
                     metadata={"outcome": "denied", "reason": "invalid_local_session"},
                 )
             return None, "Unauthorized.", None
-        if COGNITO_POOL_ID:
+        if COGNITO_POOL_ID and app_auth.cognito_enabled() and not token.startswith(app_auth.SESSION_PREFIX):
             role = _cognito_role_from_token(token, tenant_id)
             if role:
                 actor = _resolve_actor(tenant_id, headers)
@@ -257,7 +276,7 @@ def _verify_cognito_token(token: str, tenant_id: str) -> bool:
 
 def _local_signin_response(tenant_id: str, email: str, password: str) -> Dict[str, Any]:
     user = _find_local_user(tenant_id, email)
-    if not user:
+    if not user or user.get("provider") in ("google", "qa"):
         raise ValueError("Invalid email or password.")
     stored_hash = user.get("passwordHash") or ""
     if stored_hash and not hmac.compare_digest(stored_hash, _hash_password(password)):
@@ -718,6 +737,8 @@ def _send_email_response(tenant_id: str, body: Dict[str, Any]) -> Tuple[int, Dic
 
 
 def signup(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
+    if not app_auth.cognito_enabled():
+        raise ValueError(COGNITO_OFF_MESSAGE)
     email = (body.get("email") or "").strip().lower()
     password = body.get("password") or ""
     name = body.get("name") or email.split("@")[0]
@@ -805,6 +826,8 @@ def signup(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def signin(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
+    if not app_auth.cognito_enabled():
+        raise ValueError(COGNITO_OFF_MESSAGE)
     email = (body.get("email") or "").strip().lower()
     password = body.get("password") or ""
     if not email or not password:
@@ -929,7 +952,7 @@ def dispatch_tenant_request(
         segments
         and segments[0] == "auth"
         and len(segments) > 1
-        and segments[1] in ("signup", "signin", "oauth")
+        and segments[1] in ("signup", "signin", "oauth", "google")
         and method in ("GET", "POST")
     )
     public_webhook = (
@@ -1052,6 +1075,22 @@ def dispatch_tenant_request(
             if method in ("PUT", "PATCH", "POST"):
                 return 200, update_profile(tenant_id, body, headers)
         if resource == "auth" and len(segments) > 1:
+            if segments[1] == "google" and len(segments) == 3 and method == "POST":
+                try:
+                    if segments[2] == "start":
+                        return 200, app_auth.start_google_login(tenant_id, body, headers)
+                    if segments[2] == "complete":
+                        return 200, app_auth.complete_google_login(tenant_id, body, _resolve_role_for_email)
+                    if segments[2] == "redeem":
+                        return 200, app_auth.redeem_ticket(tenant_id, body)
+                except PermissionError as exc:
+                    return 403, {"error": str(exc)}
+            if segments[1] == "logout" and method == "POST":
+                bearer = (headers.get("authorization") or headers.get("Authorization") or "")[7:].strip()
+                app_auth.logout(tenant_id, bearer)
+                return 200, {"success": True}
+            if segments[1] == "oauth" and not app_auth.cognito_enabled():
+                raise ValueError("Cognito sign-in is not enabled for this app.")
             if segments[1] == "oauth" and len(segments) > 2 and segments[2] == "config" and method == "GET":
                 redirect_uri = (query or {}).get("redirectUri") or body.get("redirectUri") or ""
                 if not redirect_uri:

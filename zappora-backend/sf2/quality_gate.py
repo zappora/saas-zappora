@@ -199,6 +199,32 @@ def _cognito_provisioning_blockers(tenant_config: Dict[str, Any] | None) -> List
     return []
 
 
+def _session_auth_smoke(api_url: str, tenant_config: Dict[str, Any] | None) -> Tuple[List[str], List[str]]:
+    """Google-only apps: an in-process owner session must pass RBAC on a protected route."""
+    issues: List[str] = []
+    warnings: List[str] = []
+    tenant_id = (tenant_config or {}).get("tenantId") or ""
+    if not tenant_id:
+        warnings.append("Auth smoke skipped: tenantId missing from tenant config")
+        return issues, warnings
+    import urllib.request
+
+    from tenant_runtime import app_auth
+
+    try:
+        with app_auth.qa_session(tenant_id, "admin") as token:
+            request = urllib.request.Request(
+                api_url.rstrip("/") + "/bookings",
+                headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+            )
+            with urllib.request.urlopen(request, timeout=10) as response:
+                if response.status != 200:
+                    issues.append(f"Authenticated bookings check returned HTTP {response.status}")
+    except Exception as exc:
+        (issues if _strict_mode() else warnings).append(f"Production auth smoke test failed: {exc}")
+    return issues, warnings
+
+
 def validate_tenant_auth(
     api_url: str,
     *,
@@ -212,6 +238,10 @@ def validate_tenant_auth(
     if not api_url or not api_url.startswith("http"):
         return issues, warnings
 
+    from tenant_runtime import app_auth
+
+    if not app_auth.cognito_enabled():
+        return _session_auth_smoke(api_url, tenant_config)
     cognito_issues = _cognito_provisioning_blockers(tenant_config)
     if cognito_issues and _strict_mode():
         issues.extend(cognito_issues)

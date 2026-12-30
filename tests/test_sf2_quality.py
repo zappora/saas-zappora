@@ -57,21 +57,31 @@ class TestQualityGate(unittest.TestCase):
         self.assertEqual(_cognito_provisioning_blockers({"tenantId": "tenant_t1", "duplicate": True}), [])
 
     def test_validate_tenant_auth_blocks_unprovisioned_cognito(self):
+        # The Cognito path is an opt-in option (APP_AUTH_COGNITO_ENABLED); apps default to Google sign-in.
         import os
-
-        os.environ["SF2_QUALITY_GATE_STRICT"] = "true"
-        issues, _ = validate_tenant_auth(
-            "https://example.com/api/v1/apps/t1",
-            vertical="beauty",
-            app_name="ZARY-SF-V2",
-            tenant_config={
-                "cognitoUsers": {
-                    "provisioned": 0,
-                    "errors": ["admin@zarysfv2.in: not authorized"],
-                }
-            },
-        )
+        from unittest.mock import patch
+        with patch.dict(os.environ, {"SF2_QUALITY_GATE_STRICT": "true", "APP_AUTH_COGNITO_ENABLED": "true"}):
+            issues, _ = validate_tenant_auth(
+                "https://example.com/api/v1/apps/t1",
+                vertical="beauty",
+                app_name="ZARY-SF-V2",
+                tenant_config={
+                    "cognitoUsers": {
+                        "provisioned": 0,
+                        "errors": ["admin@zarysfv2.in: not authorized"],
+                    }
+                },
+            )
         self.assertTrue(any("Cognito user provisioning failed" in issue for issue in issues))
+
+    def test_validate_tenant_auth_without_cognito_uses_session_smoke(self):
+        import os
+        from unittest.mock import patch
+        with patch.dict(os.environ, {"SF2_QUALITY_GATE_STRICT": "true", "APP_AUTH_COGNITO_ENABLED": ""}):
+            with patch("sf2.quality_gate._session_auth_smoke", return_value=(["boom"], [])) as smoke:
+                issues, _ = validate_tenant_auth("https://example.com/api/v1/apps/t1", tenant_config={"tenantId": "t1"})
+        smoke.assert_called_once()
+        self.assertEqual(issues, ["boom"])
 
     def test_quality_gate_lenient_offline(self):
         result = run_quality_gate(

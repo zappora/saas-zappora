@@ -58,3 +58,13 @@ Quick-reference table of all API endpoints.
 |--------|------|----------|---------|
 | POST | `/webhooks/razorpay` | Razorpay | Payment confirmation |
 | POST | `/webhooks/stripe` | Stripe | Payment confirmation (planned) |
+
+## Generated-App Auth (tenant API, `/api/v1/apps/{tenantId}`)
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| POST | `/auth/google/start` | None (Origin must be the app's own) | Returns the Google authorize URL |
+| POST | `/auth/google/complete` | None (signed state) | Called by the zappora.co relay; returns the app redirect with a one-time ticket |
+| POST | `/auth/google/redeem` | None (ticket + browser secret) | Returns the app session token |
+| POST | `/auth/logout` | Bearer `sess_...` | Ends the session |
+| POST | `/auth/signin`, `/auth/signup`, `/auth/oauth/*` | None | Legacy Cognito path; returns 400 unless `APP_AUTH_COGNITO_ENABLED=true` |

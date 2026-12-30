@@ -168,3 +168,18 @@ Maintain `/docs` directory with 27 standardized documents. `AI_CONTEXT.md` as pr
 - (+) Onboarding documentation for new contributors
 - (-) Documentation must be kept in sync with code changes
 - (-) Initial bootstrap effort
+
+## ADR-010: Google Sign-In for Generated Apps Without Cognito
+
+### Context
+Each generated app needs customer and owner sign-in. One shared Cognito client mixed apps together (shared client, one callback list capped at 100, a single `custom:tenant_id` attribute overwritten per login) and Cognito bills per monthly active user.
+
+### Decision
+Generated apps use Google sign-in directly, with server-side sessions stored per app in `zappora-tenant-data`. Cognito stays only for platform users. A Cognito path for app customers remains behind `APP_AUTH_COGNITO_ENABLED` (off).
+
+### Consequences
+- (+) Nothing to provision per app; no callback limits; no per-user fee.
+- (+) Session and role are per app, so admins and users of one app have no access to another.
+- (-) Google account required; no password or MFA for app customers until Cognito (or another provider) is enabled.
+- (-) One shared Google OAuth client: if Google restricts it, all app logins stop.
+- (-) We maintain the OAuth, state and session code ourselves.

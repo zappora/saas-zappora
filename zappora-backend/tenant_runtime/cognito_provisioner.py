@@ -9,6 +9,8 @@ from typing import Any, Dict, List
 import boto3
 from botocore.exceptions import ClientError
 
+from tenant_runtime import app_auth
+
 logger = logging.getLogger(__name__)
 
 COGNITO_POOL_ID = os.environ.get("COGNITO_USER_POOL_ID", "")
@@ -62,6 +64,8 @@ def provision_cognito_users(
     """
     if not COGNITO_POOL_ID:
         return {"provisioned": 0, "skipped": len(users), "mode": "local"}
+    if not app_auth.cognito_enabled():  # app customers sign in with Google; Cognito is an opt-in option
+        return {"provisioned": 0, "skipped": len(users), "mode": "skipped"}
 
     try:
         from services.cognito_oauth_service import ensure_password_auth_flows
