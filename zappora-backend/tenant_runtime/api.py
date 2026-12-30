@@ -582,13 +582,18 @@ def _caller_profile(tenant_id: str, headers: Dict[str, str]) -> Dict[str, Any]:
     name = ""
     if auth.startswith("Bearer "):
         token = auth[7:].strip()
-        if token.startswith("local_"):
+        if token.startswith(app_auth.SESSION_PREFIX):
+            identity = app_auth.session_identity(tenant_id, token)
+            if identity:
+                email, user_id = identity["email"].lower(), identity["sub"]
+                name, role = identity["name"], identity["role"]
+        elif token.startswith("local_"):
             session = _find_local_session(tenant_id, token)
             if session:
                 email = (session.get("email") or "").lower()
                 user_id = session.get("userId") or ""
                 role = session.get("role") or role
-        elif COGNITO_POOL_ID:
+        elif COGNITO_POOL_ID and app_auth.cognito_enabled():
             role = _cognito_role_from_token(token, tenant_id) or role
             try:
                 client = boto3.client("cognito-idp")
@@ -655,19 +660,18 @@ def update_profile(tenant_id: str, body: Dict[str, Any], headers: Dict[str, str]
     if current.get("source") == "user" and current.get("id"):
         user = get_entity(tenant_id, f"USER#{current['id']}")
         if user:
-            item = put_entity(
-                tenant_id,
-                "USER",
-                {
-                    "email": updates.get("email", user.get("email") or current.get("email")),
-                    "name": updates.get("name", user.get("name")),
-                    "phone": updates.get("phone", user.get("phone", "")),
-                    "avatarUrl": updates.get("avatarUrl", user.get("avatarUrl", "")),
-                    "role": user.get("role") or current.get("role"),
-                    "passwordHash": user.get("passwordHash", ""),
-                },
-                entity_id=current["id"],
-            )
+            if user.get("provider") == "google":
+                updates.pop("email", None)  # the verified Google address is the identity and the role key
+            payload = {
+                "email": updates.get("email", user.get("email") or current.get("email")),
+                "name": updates.get("name", user.get("name")),
+                "phone": updates.get("phone", user.get("phone", "")),
+                "avatarUrl": updates.get("avatarUrl", user.get("avatarUrl", "")),
+                "role": user.get("role") or current.get("role"),
+                "passwordHash": user.get("passwordHash", ""),
+            }
+            payload.update({k: user[k] for k in ("provider", "status", "lastLoginAt") if k in user})
+            item = put_entity(tenant_id, "USER", payload, entity_id=current["id"])
             return {"profile": _public_entity(item), "updated": True}
 
     email = (updates.get("email") or current.get("email") or body.get("email") or "").lower()

@@ -447,14 +447,21 @@ def delete_user_account(tenant_id: str, body: Dict[str, Any], headers: Dict[str,
     from tenant_runtime.repository import get_entity, put_entity
     from tenant_runtime import vertical_modules
 
+    from tenant_runtime import app_auth
+
     auth_hdr = headers.get("authorization") or headers.get("Authorization") or ""
     email = body.get("email") or ""
+    bearer = auth_hdr[7:].strip() if auth_hdr.startswith("Bearer ") else ""
+    caller = app_auth.session_identity(tenant_id, bearer) if bearer.startswith("sess_") else None
     users = list_entities(tenant_id, "USER", limit=200)
     target = None
-    for u in users:
-        if email and (u.get("email") or "").lower() == email.lower():
-            target = u
-            break
+    if caller and not (caller["role"] == "admin" and email):
+        target = get_entity(tenant_id, f"USER#{caller['sub']}")  # members can only delete themselves
+    else:
+        for u in users:
+            if email and (u.get("email") or "").lower() == email.lower():
+                target = u
+                break
     if not target and auth_hdr.startswith("Bearer "):
         token = auth_hdr[7:].strip()
         if token.startswith("local_"):
@@ -472,6 +479,7 @@ def delete_user_account(tenant_id: str, body: Dict[str, Any], headers: Dict[str,
         {
             **{k: v for k, v in target.items() if k not in ("entity_type", "entity_id", "tenant_id", "passwordHash")},
             "active": False,
+            "status": "deleted",
             "email": f"deleted_{uid}@anonymized.local",
             "name": "Deleted User",
             "deletedAt": _now_iso(),
@@ -483,7 +491,7 @@ def delete_user_account(tenant_id: str, body: Dict[str, Any], headers: Dict[str,
         phi_count = vertical_modules.anonymize_phi_for_user(tenant_id, user_email)
     cognito_disabled = False
     pool_id = os.environ.get("COGNITO_USER_POOL_ID", "")
-    if pool_id and user_email and auth_hdr.startswith("Bearer "):
+    if app_auth.cognito_enabled() and pool_id and user_email and auth_hdr.startswith("Bearer "):
         try:
             import boto3
 

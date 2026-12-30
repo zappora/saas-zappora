@@ -300,6 +300,61 @@ class TestTenantApiWiring(AppAuthTestCase):
             self.assertIn("Google", body["error"])
         self.assertEqual(self.call(APP_A, "POST", "auth/oauth/authorize", {"redirectUri": "https://x"})[0], 400)
 
+    def _store_backed(self):
+        """Point api.py and extended_api at the fake store (they import repository functions by name)."""
+        from tenant_runtime import extended_api, vertical_modules
+
+        def list_users(tenant_id, entity_type, limit=100):
+            return [i for (t, _), i in self.store.items.items() if t == tenant_id and i.get("entity_type") == entity_type]
+
+        for p in (
+            mock.patch.object(self.api, "get_entity", self.store.get_entity),
+            mock.patch.object(self.api, "put_entity", self.store.put_entity),
+            mock.patch("tenant_runtime.repository.get_entity", self.store.get_entity),
+            mock.patch("tenant_runtime.repository.put_entity", self.store.put_entity),
+            mock.patch.object(extended_api, "list_entities", list_users),
+            mock.patch.object(vertical_modules, "anonymize_phi_for_user", return_value=0),
+        ):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_customer_can_save_their_profile_and_keeps_their_google_identity(self):
+        self._store_backed()
+        token = self.session_for(APP_A, {"sub": "g-5", "email": "fan@gmail.com", "name": "Fan"}, "https://a.example.com")
+        status, body = self.call(APP_A, "PATCH", "profile", {"name": "Fan Two", "phone": "+910000000000"}, token=token)
+        self.assertEqual(status, 200)
+        self.assertEqual(body["profile"]["name"], "Fan Two")
+        user = self.store.items[(APP_A, "USER#g-5")]
+        self.assertEqual((user["provider"], user["status"], user["role"]), ("google", "active", "customer"))
+        self.assertIsNotNone(app_auth.session_identity(APP_A, token))
+
+    def test_a_google_member_cannot_change_the_verified_email(self):
+        self._store_backed()
+        token = self.session_for(APP_A, {"sub": "g-5", "email": "fan@gmail.com", "name": "Fan"}, "https://a.example.com")
+        self.call(APP_A, "PATCH", "profile", {"name": "Fan", "email": "owner@a.com"}, token=token)
+        self.assertEqual(self.store.items[(APP_A, "USER#g-5")]["email"], "fan@gmail.com")
+
+    def test_a_member_can_only_delete_their_own_account(self):
+        self._store_backed()
+        owner_token = self.session_for(APP_A, self.identity, "https://a.example.com")  # owner of A
+        fan_token = self.session_for(APP_A, {"sub": "g-5", "email": "fan@gmail.com", "name": "Fan"}, "https://a.example.com")
+        status, _ = self.call(APP_A, "POST", "account/delete", {"confirm": True, "email": "owner@a.com"}, token=fan_token)
+        self.assertEqual(status, 200)
+        self.assertEqual(self.store.items[(APP_A, "USER#g-5")]["status"], "deleted")  # the caller, not the email they sent
+        self.assertEqual(self.store.items[(APP_A, "USER#g-1")]["status"], "active")
+        self.assertIsNone(app_auth.session_identity(APP_A, fan_token))
+        self.assertIsNotNone(app_auth.session_identity(APP_A, owner_token))
+        with self.assertRaises(PermissionError):  # a deleted member cannot sign back in
+            self.login(APP_A, {"sub": "g-5", "email": "fan@gmail.com", "name": "Fan"})
+
+    def test_account_delete_never_touches_cognito_while_it_is_off(self):
+        self._store_backed()
+        token = self.session_for(APP_A, {"sub": "g-5", "email": "fan@gmail.com", "name": "Fan"}, "https://a.example.com")
+        with mock.patch.dict("os.environ", {"COGNITO_USER_POOL_ID": "pool"}), mock.patch("boto3.client") as client:
+            _, body = self.call(APP_A, "POST", "account/delete", {"confirm": True}, token=token)
+        client.assert_not_called()
+        self.assertFalse(body["cognitoDisabled"])
+
     def test_google_member_cannot_use_the_local_password_path(self):
         self.session_for(APP_A, {"sub": "g-7", "email": "g@gmail.com", "name": "G"}, "https://a.example.com")
         user = self.store.items[(APP_A, "USER#g-7")]
