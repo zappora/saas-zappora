@@ -4,10 +4,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useApp } from "./AppProvider";
 import { hasModule, type ModuleId } from "@/lib/config";
-import { isStaff } from "@/lib/session";
+import { AccountBadge } from "./AccountBadge";
 
 export function Header() {
-  const { config, session, signOut } = useApp();
+  const { config } = useApp();
   const logo = config.media?.logoUrl;
   return (
     <header className="site-header">
@@ -23,14 +23,7 @@ export function Header() {
             <Link href="/book/" className="btn btn-small">Book {config.labels.bookingSingular.toLowerCase()}</Link>
           ) : null}
         </nav>
-        {session ? (
-          <div className="badge" aria-label="Account">
-            <Link href={isStaff(session) ? "/admin/" : "/account/"}>{session.name || session.email}</Link>
-            <button type="button" className="link-btn" onClick={signOut}>Sign out</button>
-          </div>
-        ) : (
-          <Link href="/auth/" className="link-btn">Sign in</Link>
-        )}
+        <AccountBadge />
       </div>
     </header>
   );

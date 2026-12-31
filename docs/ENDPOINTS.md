@@ -68,3 +68,7 @@ Quick-reference table of all API endpoints.
 | POST | `/auth/google/redeem` | None (ticket + browser secret) | Returns the app session token |
 | POST | `/auth/logout` | Bearer `sess_...` | Ends the session |
 | POST | `/auth/signin`, `/auth/signup`, `/auth/oauth/*` | None | Legacy Cognito path; returns 400 unless `APP_AUTH_COGNITO_ENABLED=true` |
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| GET | `/api/v1/apps/{tenantId}/auth/me` | Bearer `sess_...` | Current name, email, role, `userRef`, provider (used by the account badge) |

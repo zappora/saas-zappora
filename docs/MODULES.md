@@ -154,3 +154,13 @@ Cognito email login definition (Amplify scaffold — not wired to main stack).
 ### `amplify/data/resource.ts`
 
 Amplify Data Todo model (scaffold — not in active use).
+
+## Account Badge (tenant-web, every domain)
+
+`tenant-web/components/AccountBadge.tsx` is the round avatar in the header of every generated web app. Signed out it shows **Sign in**. Signed in it opens a menu with name, email, role label, a per-app **User ID** (copyable), links, and **Sign out**.
+
+It is domain-neutral. `tenant-web/lib/accountMenu.ts` builds the links from the app's own `/config.json`: staff get **Dashboard**; **My {bookingSingular}s** (booking module); the packages title (packages module); **Settings** (account module). Role names come from `domainPack.roles` via `roleLabel()`. A fitness, clinic or shop app reuses it by changing config, not code.
+
+`/account/settings/` shows the account details, sign out, and (customers only) delete account. Owners and staff manage access from the dashboard.
+
+The User ID is `app_auth.member_ref(tenant_id, sub)`: short, one-way and different in every app, so the Google id is never shown or shared. `GET /auth/me` is the source of truth for name and role and is called once per page load.

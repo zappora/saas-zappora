@@ -388,6 +388,40 @@ class TestTenantApiWiring(AppAuthTestCase):
                 self.api._local_signin_response(APP_A, "g@gmail.com", "anything")
 
 
+class TestAccountBadgeData(AppAuthTestCase):
+    """What the round account badge shows: a per-app user ID, and /auth/me as the source of truth."""
+
+    def test_user_ref_is_short_stable_and_different_in_every_app(self):
+        a1, a2 = app_auth.member_ref(APP_A, "g-1"), app_auth.member_ref(APP_A, "g-1")
+        self.assertEqual(a1, a2)
+        self.assertEqual(len(a1), 10)
+        self.assertNotIn("g-1", a1)
+        self.assertNotEqual(a1, app_auth.member_ref(APP_B, "g-1"))
+        self.assertNotEqual(a1, app_auth.member_ref(APP_A, "g-2"))
+
+    def test_redeem_and_session_identity_carry_the_ref_and_provider(self):
+        _, ticket, _ = self.login(APP_A, self.identity)
+        session = app_auth.redeem_ticket(APP_A, {"ticket": ticket, "secret": SECRET})
+        self.assertEqual(session["userRef"], app_auth.member_ref(APP_A, "g-1"))
+        self.assertEqual(session["provider"], "google")
+        who = app_auth.session_identity(APP_A, session["accessToken"])
+        self.assertEqual((who["userRef"], who["provider"]), (session["userRef"], "google"))
+
+    def test_me_route_returns_current_details_and_rejects_bad_tokens(self):
+        from tenant_runtime import api
+
+        with mock.patch.object(api, "get_tenant", lambda tid: TENANTS.get(tid)), \
+             mock.patch.object(api, "check_route_access", lambda tenant, resource: (True, None)):
+            _, ticket, _ = self.login(APP_A, self.identity)
+            token = app_auth.redeem_ticket(APP_A, {"ticket": ticket, "secret": SECRET})["accessToken"]
+            ok = api.dispatch_tenant_request(APP_A, "GET", "auth/me", {}, {"authorization": f"Bearer {token}"})
+            self.assertEqual(ok[0], 200)
+            self.assertEqual(set(ok[1]), {"email", "name", "role", "userRef", "provider"})
+            self.assertEqual(ok[1]["role"], "admin")
+            self.assertEqual(api.dispatch_tenant_request(APP_B, "GET", "auth/me", {}, {"authorization": f"Bearer {token}"})[0], 401)
+            self.assertEqual(api.dispatch_tenant_request(APP_A, "GET", "auth/me", {}, {})[0], 401)
+
+
 class TestGateChecks(AppAuthTestCase):
     """The production gate's Google checks, with the HTTP layer faked."""
 

@@ -1,7 +1,7 @@
 // shortcut: tokens live in sessionStorage (cleared when the tab closes), so XSS on this origin could read them.
 // Upgrade to a refresh flow with short-lived tokens when M4 hardening lands.
 
-export type Session = { accessToken: string; email: string; name: string; role: string };
+export type Session = { accessToken: string; email: string; name: string; role: string; userRef?: string; provider?: string };
 
 const KEY = "zp_session";
 

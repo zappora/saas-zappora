@@ -98,9 +98,11 @@ export function createApi(apiUrl: string) {
     googleStart: (challenge: string, returnPath: string) =>
       request<{ authorizeUrl: string }>("/auth/google/start", post({ challenge, returnPath })),
     googleRedeem: (ticket: string, secret: string) =>
-      request<{ accessToken: string; email: string; name: string; role: string; returnPath: string; expiresAt: string }>(
+      request<{ accessToken: string; email: string; name: string; role: string; userRef: string; provider: string; returnPath: string; expiresAt: string }>(
         "/auth/google/redeem", post({ ticket, secret })),
     logout: () => request<{ success: boolean }>("/auth/logout", post({}), true),
+    me: () => request<{ email: string; name: string; role: string; userRef: string; provider: string }>("/auth/me", {}, true),
+    deleteAccount: () => request<{ status: string }>("/account/delete", post({ confirm: true }), true),
     signin: (email: string, password: string) =>
       request<{ accessToken: string; email: string; name: string; role: string }>("/auth/signin", post({ email, password })),
     signup: (name: string, email: string, password: string) =>

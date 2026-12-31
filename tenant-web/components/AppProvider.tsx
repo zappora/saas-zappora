@@ -1,7 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { createApi, type Api } from "@/lib/api";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ApiError, createApi, type Api } from "@/lib/api";
 import { loadConfig, loadSite, mergeSite, type TenantConfig } from "@/lib/config";
 import { clearSession, getSession, setSession, type Session } from "@/lib/session";
 
@@ -56,6 +56,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (config) applyDesign(config);
   }, [config]);
+  // Once per page load, ask the server who this is: keeps the badge's name/role current and ends dead sessions.
+  const checked = useRef(false);
+  useEffect(() => {
+    if (!config || !session || checked.current) return;
+    checked.current = true;
+    createApi(config.apiUrl).me().then((me) => {
+      const next = { ...session, name: me.name || session.name, email: me.email, role: me.role, userRef: me.userRef, provider: me.provider };
+      if (JSON.stringify(next) !== JSON.stringify(session)) {
+        setSession(next);
+        setSessionState(next);
+      }
+    }).catch((err: unknown) => {
+      if (err instanceof ApiError && err.status === 401) {
+        clearSession();
+        setSessionState(null);
+      }
+    });
+  }, [config, session]);
 
   const signIn = useCallback((s: Session) => {
     setSession(s);

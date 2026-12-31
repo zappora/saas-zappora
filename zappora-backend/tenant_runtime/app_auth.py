@@ -284,6 +284,12 @@ def _upsert_user(tenant_id: str, identity: Dict[str, str], role_for_email: RoleR
     return put_entity(tenant_id, "USER", payload, entity_id=sub)
 
 
+def member_ref(tenant_id: str, sub: str) -> str:
+    """Short display ID for the account badge. Per app and one-way, so it is not the Google id and the
+    same person has a different ref in every app."""
+    return hashlib.sha256(f"{tenant_id}:{sub}".encode()).hexdigest()[:10].upper()
+
+
 def _issue_session(tenant_id: str, sub: str, seconds: int) -> str:
     token = f"{SESSION_PREFIX}{secrets.token_urlsafe(32)}"
     expires = _now() + seconds
@@ -382,6 +388,8 @@ def redeem_ticket(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
         "email": user.get("email", ""),
         "name": user.get("name", ""),
         "role": normalize_role(user.get("role") or "customer"),
+        "userRef": member_ref(tenant_id, str(item["sub"])),
+        "provider": str(user.get("provider") or "google"),
         "returnPath": item.get("returnPath", ""),
     }
 
@@ -401,6 +409,8 @@ def session_identity(tenant_id: str, token: str) -> Optional[Dict[str, str]]:
         "email": str(user.get("email", "")),
         "name": str(user.get("name", "")),
         "role": normalize_role(user.get("role") or "customer"),
+        "userRef": member_ref(tenant_id, str(session["sub"])),
+        "provider": str(user.get("provider") or "google"),
     }
 
 

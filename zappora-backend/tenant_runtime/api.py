@@ -1091,6 +1091,12 @@ def dispatch_tenant_request(
                         return 200, app_auth.redeem_ticket(tenant_id, body)
                 except PermissionError as exc:
                     return 403, {"error": str(exc)}
+            if segments[1] == "me" and method == "GET":
+                bearer = (headers.get("authorization") or headers.get("Authorization") or "")[7:].strip()
+                identity = app_auth.session_identity(tenant_id, bearer)
+                if not identity:
+                    return 401, {"error": "Unauthorized."}
+                return 200, {k: identity[k] for k in ("email", "name", "role", "userRef", "provider")}
             if segments[1] == "logout" and method == "POST":
                 bearer = (headers.get("authorization") or headers.get("Authorization") or "")[7:].strip()
                 app_auth.logout(tenant_id, bearer)

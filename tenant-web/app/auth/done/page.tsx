@@ -24,7 +24,10 @@ export default function GoogleDonePage() {
     }
     redeemGoogleLogin(api, ticket)
       .then((res) => {
-        const session = { accessToken: res.accessToken, email: res.email, name: res.name, role: res.role };
+        const session = {
+          accessToken: res.accessToken, email: res.email, name: res.name, role: res.role,
+          userRef: res.userRef, provider: res.provider,
+        };
         signIn(session);
         router.replace(safeReturnPath(res.returnPath) || (isStaff(session) ? "/admin/" : "/account/"));
       })
